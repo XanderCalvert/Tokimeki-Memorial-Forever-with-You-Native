@@ -19,6 +19,7 @@ if str(RUNTIME) not in sys.path:
 import boot
 import check_disc
 import disc
+import gfx
 import scene
 import serifu
 
@@ -100,6 +101,7 @@ def load_scene(
         played = scene.play_scene(
             image, dictionary, scene_def, given_name, choice
         )
+        graphics = gfx.load_dialogue(image)
     after = dump_hashes(dump_path)
     if before != after:
         raise HostError("dump changed while loading")
@@ -110,6 +112,30 @@ def load_scene(
         "title": matched["title"],
         "given_name": given_name,
         "scene": played,
+        "graphics": graphics,
+        "dump_unchanged": True,
+    }
+
+
+def load_hub(
+    dump_path: Path,
+    dict_path: Path | None = None,
+) -> dict:
+    dump_path = Path(dump_path)
+    dict_path = DEFAULT_DICT if dict_path is None else Path(dict_path)
+    before = dump_hashes(dump_path)
+    matched = identify_dump(dump_path)
+    with disc.DiscImage.open(dump_path) as image:
+        graphics = gfx.load_hub(image)
+    after = dump_hashes(dump_path)
+    if before != after:
+        raise HostError("dump changed while loading")
+    return {
+        "dump": str(dump_path),
+        "dict": str(dict_path),
+        "match": matched["id"],
+        "title": matched["title"],
+        "graphics": graphics,
         "dump_unchanged": True,
     }
 
