@@ -1,0 +1,72 @@
+{
+  "879cc5aac481468d": {
+    "id": "879cc5aac481468d",
+    "source_sha256": "286d94f172c4113c59ad711ee296849b20cd6181de8814a2da680124b77e6713",
+    "english": "Weekday command screen"
+  },
+  "bc98f14459dce34c": {
+    "id": "bc98f14459dce34c",
+    "source_sha256": "07637ec5fbb71819df1e92897d3ce614b4d31c6be7eb72946672b7b7bc642421",
+    "english": "What shall I do from tomorrow?"
+  },
+  "51791973c2288395": {
+    "id": "51791973c2288395",
+    "source_sha256": "6c926e99faa2d6ac41e88b5529da0212df10dc718fbd9d095733c24f2263618b",
+    "english": "Holiday command screen"
+  },
+  "7a7395d5b3b53c2d": {
+    "id": "7a7395d5b3b53c2d",
+    "source_sha256": "234f865558e2b596b5a2e6f89c8206954b5920aa35a316e382fd0bc880c3bb60",
+    "english": "What shall I do today?"
+  },
+  "f34a92c09c5219d7": {
+    "id": "f34a92c09c5219d7",
+    "source_sha256": "bd311c6a9f9dccbe54af2d988652ca573b0c7d29b010b1a24f8050beae10a0dd",
+    "english": "Calendar"
+  },
+  "bfeef890e710eb57": {
+    "id": "bfeef890e710eb57",
+    "source_sha256": "8c31cb703d9071d63bd6f7b0b4502cfd6f92df58a7c62eb4658c0cd352bd5543",
+    "english": "Condition"
+  },
+  "35fc2d55847e3808": {
+    "id": "35fc2d55847e3808",
+    "source_sha256": "8c7a23bb0f059a7580580aba6b33f39637ac54ed1c9a03e5310fa6ac29989cc4",
+    "english": "Humanities"
+  },
+  "945b93b66da99b3c": {
+    "id": "945b93b66da99b3c",
+    "source_sha256": "c29ec58d0277c34e2603d4c84bde138022280afc0b7e144ef501c36bcb3b53aa",
+    "english": "Science"
+  },
+  "29668f75560fcfcf": {
+    "id": "29668f75560fcfcf",
+    "source_sha256": "b9d750002eac50d0b3a10a1e99e00e491ac580ef7b2dcf074b4fbc8837f4830a",
+    "english": "Arts"
+  },
+  "93960ee14fb70e05": {
+    "id": "93960ee14fb70e05",
+    "source_sha256": "6a948b8f02b695df20ebee4f661a9aa77b1c29c0bd9cbc78f33d6e6647da3a12",
+    "english": "Sports"
+  },
+  "780236ed6d979f1a": {
+    "id": "780236ed6d979f1a",
+    "source_sha256": "3dc521da0eacc561c02b6924bc28467954c61720d6fdab05b6633a7952b7f451",
+    "english": "Trivia"
+  },
+  "1ceae12fd83e2435": {
+    "id": "1ceae12fd83e2435",
+    "source_sha256": "e96340edd513ac774981fc1b3199ae5193b0811a0f821575b6d30a0a45fe6b0f",
+    "english": "Looks"
+  },
+  "8de018ac0260bb7d": {
+    "id": "8de018ac0260bb7d",
+    "source_sha256": "a5ff0549756f00fa4567fdc2d402ac9a738dd7eda22c1f41c4077d2347bea32d",
+    "english": "Guts"
+  },
+  "81a7d0f8e1cc871c": {
+    "id": "81a7d0f8e1cc871c",
+    "source_sha256": "af639dcd20f29eabe7ff774ed885727c6a684ffbf492a985d1b5d3a44b1b9abb",
+    "english": "Stress"
+  }
+}

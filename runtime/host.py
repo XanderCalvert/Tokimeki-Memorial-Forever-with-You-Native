@@ -1,7 +1,7 @@
 """Native host for a player-supplied Tokimeki Memorial dump.
 
 Opens a known dump, loads a dictionary, and shows the proof unit, a
-translated scene, the first hub, the Rev 4 boot path, dump audio, or
+translated scene, the daily hub, the Rev 4 boot path, dump audio, or
 a dump movie. Use --headless to print without a window.
 """
 from __future__ import annotations
@@ -18,6 +18,7 @@ from session import (
     DEFAULT_SURNAME,
     PROOF_UNIT_ID,
     HostError,
+    apply_hub_commands,
     load_audio,
     load_boot,
     load_hub,
@@ -30,13 +31,16 @@ import bustup
 import cdda
 import disc
 import exe
+import calendar as calendar_mod
 import gfx
+import hub as hub_mod
 import movie
 import nbn
 import scene as scene_mod
 import seq
 import serifu
 import sound
+import stats as stats_mod
 import strings
 import tim
 import vab
@@ -196,12 +200,36 @@ def format_graphics(graphics: dict) -> list[str]:
 
 
 def format_hub(session: dict) -> str:
+    hub = session["hub"]
     lines = [
         f"match: {session['match']}",
         f"title: {session['title']}",
         f"dict: {session['dict']}",
     ]
     lines.extend(format_graphics(session["graphics"]))
+    lines.extend(
+        [
+            f"hub_date: {hub['date']}",
+            f"hub_weekday: {hub['weekday_key']}",
+            f"hub_holiday: {'yes' if hub['holiday'] else 'no'}",
+            f"hub_elapsed: {hub['elapsed']}",
+            f"hub_screen: {hub['screen']['text']}",
+            f"hub_screen_language: {hub['screen']['language']}",
+            f"hub_prompt: {hub['prompt']['text']}",
+            f"hub_prompt_language: {hub['prompt']['language']}",
+            f"hub_calendar: {hub['calendar_label']['text']}",
+        ]
+    )
+    for name, value in hub["stats"].items():
+        label = hub["stat_labels"][name]["text"]
+        lines.append(f"hub_stat: {name}={value} {label}")
+    if hub.get("last_command"):
+        lines.append(f"hub_command: {hub['last_command']}")
+        lines.append(f"hub_fail: {'yes' if hub['last_fail'] else 'no'}")
+    lines.append(f"club_index: {hub['club_index']} ({hub['club_index_note']})")
+    lines.append(f"birthday_biorhythm: {hub['birthday_biorhythm']}")
+    if session["graphics"].get("weekday_glyph"):
+        lines.append(f"weekday_glyph: {session['graphics']['weekday_glyph']}")
     lines.append(
         f"dump_unchanged: {'yes' if session['dump_unchanged'] else 'no'}"
     )
@@ -450,6 +478,18 @@ def show_scene_window(session: dict) -> None:
     root.mainloop()
 
 
+HUB_COMMAND_LABELS = (
+    ("humanities", "Humanities"),
+    ("science", "Science"),
+    ("arts", "Arts"),
+    ("sports", "Sports"),
+    ("club", "Club"),
+    ("play", "Play"),
+    ("fashion", "Fashion"),
+    ("rest", "Rest"),
+)
+
+
 def show_hub_window(session: dict) -> None:
     import tkinter as tk
     from tkinter import ttk
@@ -457,7 +497,7 @@ def show_hub_window(session: dict) -> None:
     zoom = 2
     root = tk.Tk()
     root.title("Tokimeki Memorial: Forever with You — Native")
-    root.geometry("720x580+40+40")
+    root.geometry("760x700+40+40")
     root.lift()
 
     frame = ttk.Frame(root, padding=12)
@@ -467,27 +507,63 @@ def show_hub_window(session: dict) -> None:
         text=f"{session['title']}  [{session['match']}]",
         font=("Segoe UI", 12, "bold"),
     ).pack(anchor=tk.W)
-    ttk.Label(frame, text="Hub  95-04-04").pack(anchor=tk.W, pady=(4, 2))
+    date_label = ttk.Label(frame, text="")
+    date_label.pack(anchor=tk.W, pady=(4, 2))
 
     canvas = tk.Canvas(frame, width=320 * zoom, height=240 * zoom, highlightthickness=0)
     canvas.pack(pady=(8, 8))
-    photo = photo_from_graphics(session["graphics"], zoom)
-    canvas.photo = photo
-    canvas.create_image(0, 0, image=photo, anchor=tk.NW)
-    canvas.create_text(
+    prompt = canvas.create_text(
         28 * zoom,
         188 * zoom,
-        text="Choose a command.",
+        text="",
         fill="#d8f0d0",
         font=("Segoe UI", 11),
         width=250 * zoom,
         anchor=tk.NW,
     )
+    status = ttk.Label(frame, text="")
+    status.pack(anchor=tk.W)
+    buttons = ttk.Frame(frame)
+    buttons.pack(fill=tk.X, pady=(8, 0))
+
+    def render() -> None:
+        hub = session["hub"]
+        photo = photo_from_graphics(session["graphics"], zoom)
+        canvas.photo = photo
+        canvas.delete("screen")
+        canvas.create_image(0, 0, image=photo, anchor=tk.NW, tags="screen")
+        canvas.tag_raise(prompt)
+        canvas.itemconfigure(prompt, text=hub["prompt"]["text"])
+        date_label.configure(
+            text=f"Hub  {hub['date']}  {hub['weekday_key']}"
+        )
+        shown = "  ".join(
+            f"{hub['stat_labels'][name]['text']} {value}"
+            for name, value in hub["stats"].items()
+        )
+        extra = ""
+        if hub.get("last_command"):
+            extra = f"  last {hub['last_command']}"
+        status.configure(text=shown + extra)
+
+    def choose(command: str) -> None:
+        apply_hub_commands(session, [command])
+        render()
+
+    for index, (command, label) in enumerate(HUB_COMMAND_LABELS):
+        ttk.Button(
+            buttons,
+            text=label,
+            command=lambda chosen=command: choose(chosen),
+        ).grid(row=index // 4, column=index % 4, padx=4, pady=4, sticky=tk.EW)
+    for column in range(4):
+        buttons.columnconfigure(column, weight=1)
     ttk.Label(
         frame,
         text="Dump art from the player's disc. Night bedroom lighting is not Confirmed.",
-    ).pack(anchor=tk.W)
+    ).pack(anchor=tk.W, pady=(8, 0))
     ttk.Button(frame, text="Close", command=root.destroy).pack(anchor=tk.E, pady=(8, 0))
+    render()
     root.mainloop()
 
 
@@ -837,7 +913,18 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--hub",
         action="store_true",
-        help="Show the first hub screen with dump graphics",
+        help="Run the daily hub from dump calendar, stats, and commands",
+    )
+    parser.add_argument(
+        "--command",
+        action="append",
+        default=[],
+        help="Hub command to run, such as humanities or rest; repeat to advance days",
+    )
+    parser.add_argument(
+        "--seed",
+        type=int,
+        help="Host RNG seed for the hub success roll",
     )
     parser.add_argument(
         "--boot",
@@ -896,7 +983,11 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         if args.hub:
-            session = load_hub(Path(args.dump), Path(args.dict))
+            session = load_hub(Path(args.dump), Path(args.dict), seed=args.seed)
+            if args.command:
+                apply_hub_commands(session, args.command)
+        elif args.command:
+            raise HostError("--command needs --hub")
         elif args.movie:
             movie_name = "konami" if args.movie == "all" else args.movie
             session = load_audio(Path(args.dump), "movie", movie_name)
@@ -942,6 +1033,9 @@ def main(argv: list[str] | None = None) -> int:
         nbn.NbnError,
         tim.TimError,
         gfx.GfxError,
+        hub_mod.HubError,
+        calendar_mod.CalendarError,
+        stats_mod.StatsError,
         cdda.CddaError,
         xa.XaError,
         vab.VabError,
