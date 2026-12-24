@@ -14,8 +14,7 @@ That research stays the evidence base for Rev 4.
 ## Public references
 
 - [tetracorp, Exploring Tokimeki Memorial](https://tetracorp.github.io/tokimeki-memorial/):
-  reverse-engineering notes, including later pressings that hide the ISO
-  filesystem.
+  reverse-engineering notes, including later pressings and disc layout.
 - [toki-decomp/toki1-decomp](https://github.com/toki-decomp/toki1-decomp):
   matching decompilation of Japan Rev 1. MIT.
 - [toki-decomp/toki1-pc](https://github.com/toki-decomp/toki1-pc): native

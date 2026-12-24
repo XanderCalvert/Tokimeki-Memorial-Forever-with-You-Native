@@ -4,9 +4,11 @@ The native program has four layers.
 
 ## 1. Disc
 
-Open a player-supplied cue/bin, identify the dump, and read files by the
-method that dump needs. Rev 1 can use the ISO directory. Rev 2 and Rev 4
-need sector mapping. Best is its own layout.
+Open a player-supplied cue/bin, identify the dump, and read files from
+Track 1. Confirmed on the local Rev 1, Rev 2, Rev 4, and PlayStation the
+Best dumps: each Track 1 has an ISO9660 primary volume descriptor.
+Directory records can desync a strict walker, so the reader resyncs.
+Best uses its own volume name and boot file.
 
 The dump stays unchanged.
 

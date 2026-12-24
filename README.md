@@ -28,14 +28,16 @@ from the dump is the fallback when a unit has no translation.
 
 ## Current state
 
-Foundations only:
+The repo can identify a dump and read one named file from Rev 4. The
+runtime itself is not here yet. See [plan.md](plan.md) for the phases.
 
 - known dump identities in [`data/discs.json`](data/discs.json)
 - a checker that identifies dumps kept in `source/`
+- a reader that opens a dump and prints one named file
 - empty folders for the runtime and the English dictionary
 
-The runtime itself is not here yet. The first fully supported dump is
-Japan Rev 4 (`SLPS-00065`, `VER143`). Other known dumps are detected first.
+The first fully supported dump is Japan Rev 4 (`SLPS-00065`, `VER143`).
+Other known dumps are detected first.
 
 The first proof is: open a Rev 4 dump, resolve one dialogue unit by ID,
 show the Japanese fallback, then replace that unit from a longer English
@@ -49,6 +51,7 @@ Keep dumps in `source/`, one folder per release. See
 ```powershell
 python tools/check_sources.py
 python tools/check_disc.py "source/japan-rev4/Tokimeki Memorial - Forever with You (Japan) (Rev 4).cue"
+python tools/read_disc_file.py "source/japan-rev4/Tokimeki Memorial - Forever with You (Japan) (Rev 4).cue" SYSTEM.CNF --text
 ```
 
 ## Tests
@@ -67,6 +70,7 @@ python -m unittest discover -s tools -p "test_*.py"
 | `data/discs.json` | Public dump identities |
 | `tools/check_disc.py` | Identify a player-supplied dump |
 | `tools/check_sources.py` | Identify every dump kept in `source/` |
+| `tools/read_disc_file.py` | Read one named file from a dump |
 | `docs/` | Disc notes and architecture |
 | `translations/` | Community dictionaries |
 | `runtime/` | Native program, once it exists |
