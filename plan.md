@@ -26,8 +26,8 @@ images, extracted files, BIOS files, or Japanese script dumps.
 | Phase | Name | Status |
 |---|---|---|
 | 0 | Foundations | Done |
-| 1 | Rev 4 disc access | Next |
-| 2 | Dialogue unit lookup | Waiting on Phase 1 |
+| 1 | Rev 4 disc access | Done |
+| 2 | Dialogue unit lookup | Next |
 | 3 | Dictionary replacement | Waiting on Phase 2 |
 | 4 | Native host | Waiting on Phase 3 |
 | 5 | Script and renderer | Waiting on Phase 4 |
@@ -64,29 +64,30 @@ game data out of git.
 
 ## Phase 1 — Rev 4 disc access
 
-**Status:** Next
+**Status:** Done
 
 **Goal:** Open the Rev 4 dump and read a named file from it without
 changing the dump.
 
-Prefer the dump over earlier notes. Later original pressings are
-documented as hiding a normal ISO directory walk. Confirm on this Rev 4
-dump which mapping actually works, then read files by that mapping.
+Confirmed on the local Rev 4 dump: Track 1 has an ISO9660 primary volume
+descriptor. A strict directory walk desyncs. A resyncing walk finds the
+files. `SYSTEM.CNF` is at LBA 23, 63 bytes. Earlier notes that Rev 4 hides
+the filesystem are not supported by this dump.
 
-- [ ] Open the Rev 4 cue/bin in `source/japan-rev4/`
-- [ ] Read MODE2/2352 sectors from Track 1
-- [ ] Determine how this dump locates files
-- [ ] Read one named file, such as `SYSTEM.CNF`
-- [ ] Confirm the dump hashes are unchanged after the read
-- [ ] Keep any extracted output local and uncommitted
-- [ ] Add tests that do not require shipping game data
+- [x] Open the Rev 4 cue/bin in `source/japan-rev4/`
+- [x] Read MODE2/2352 sectors from Track 1
+- [x] Determine how this dump locates files
+- [x] Read one named file, such as `SYSTEM.CNF`
+- [x] Confirm the dump hashes are unchanged after the read
+- [x] Keep any extracted output local and uncommitted
+- [x] Add tests that do not require shipping game data
 
 **Done when:** a command can open Rev 4, read one named file, and leave
 the dump unchanged.
 
 ## Phase 2 — Dialogue unit lookup
 
-**Status:** Waiting on Phase 1
+**Status:** Next
 
 **Goal:** Resolve one dialogue unit by ID and show the Japanese fallback
 from the dump.
