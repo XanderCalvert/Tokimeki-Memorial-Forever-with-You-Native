@@ -1,0 +1,382 @@
+# Plan
+
+Living sequence for the native port. Goals stay in [MANIFEST.md](MANIFEST.md).
+Rules stay in [AGENTS.md](AGENTS.md).
+
+This document can grow or change when the work needs it. Point to a phase
+by number, for example `Phase 2`. Each phase has a goal and todos. Keep
+each todo small enough to verify. Ship no game data. Leave the player's
+dump unchanged.
+
+## End state
+
+A player can download this program, supply a dump of a disc they own, add
+a community dictionary if they want one, and play a PC version of
+*Tokimeki Memorial: Forever with You*.
+
+The original game logic stays. Text comes from the dictionary when a unit
+is present, and from the Japanese dump when it is not. English is first.
+Later languages use the same dictionary shape.
+
+The download contains tools and the program. It does not contain disc
+images, extracted files, BIOS files, or Japanese script dumps.
+
+## Index
+
+| Phase | Name | Status |
+|---|---|---|
+| 0 | Foundations | Done |
+| 1 | Rev 4 disc access | Next |
+| 2 | Dialogue unit lookup | Waiting on Phase 1 |
+| 3 | Dictionary replacement | Waiting on Phase 2 |
+| 4 | Native host | Waiting on Phase 3 |
+| 5 | Script and renderer | Waiting on Phase 4 |
+| 6 | Boot and first scene | Waiting on Phase 5 |
+| 7 | Graphics and portraits | Waiting on Phase 6 |
+| 8 | Audio and movies | Waiting on Phase 6 |
+| 9 | Calendar, stats, and hub | Waiting on Phase 6 |
+| 10 | Events and conversations | Waiting on Phase 9 |
+| 11 | Minigames | Waiting on Phase 9 |
+| 12 | Saves and name entry | Waiting on Phase 6 |
+| 13 | Endings | Waiting on Phase 10 |
+| 14 | Full Rev 4 playthrough | Waiting on Phases 7 to 13 |
+| 15 | Translator workflow | Can start after Phase 3 |
+| 16 | Player package | Waiting on Phase 14 |
+| 17 | Other dumps | After Rev 4 works |
+| 18 | Later languages | After Phase 15 |
+
+The first runtime proof is Phases 1 and 2. The full manifest proof adds
+Phase 3. The player-facing build is Phase 16.
+
+## Phase 0 — Foundations
+
+**Status:** Done
+
+**Goal:** A public repo that can identify a player-supplied dump and keep
+game data out of git.
+
+- [x] Record goals, rules, and architecture
+- [x] Record known dump identities in `data/discs.json`
+- [x] Identify a dump with `tools/check_disc.py`
+- [x] Keep local dumps in `source/<disc-id>/` and ignore them in git
+- [x] Identify every local dump with `tools/check_sources.py`
+- [x] Publish the public GitHub repository
+
+## Phase 1 — Rev 4 disc access
+
+**Status:** Next
+
+**Goal:** Open the Rev 4 dump and read a named file from it without
+changing the dump.
+
+Prefer the dump over earlier notes. Later original pressings are
+documented as hiding a normal ISO directory walk. Confirm on this Rev 4
+dump which mapping actually works, then read files by that mapping.
+
+- [ ] Open the Rev 4 cue/bin in `source/japan-rev4/`
+- [ ] Read MODE2/2352 sectors from Track 1
+- [ ] Determine how this dump locates files
+- [ ] Read one named file, such as `SYSTEM.CNF`
+- [ ] Confirm the dump hashes are unchanged after the read
+- [ ] Keep any extracted output local and uncommitted
+- [ ] Add tests that do not require shipping game data
+
+**Done when:** a command can open Rev 4, read one named file, and leave
+the dump unchanged.
+
+## Phase 2 — Dialogue unit lookup
+
+**Status:** Waiting on Phase 1
+
+**Goal:** Resolve one dialogue unit by ID and show the Japanese fallback
+from the dump.
+
+This is the first runtime proof in `AGENTS.md`. A command-line lookup is
+enough. A full game window is not required yet.
+
+- [ ] Choose one Rev 4 dialogue unit from the sibling catalogue
+- [ ] Resolve that unit by its stable ID
+- [ ] Split the unit into text and locked control segments
+- [ ] Print the Japanese fallback from the dump
+- [ ] Fall back to Japanese when no dictionary entry exists
+- [ ] Leave structural controls in place
+- [ ] Confirm the dump is unchanged
+- [ ] Add a test for the lookup and fallback path
+
+**Done when:** one unit ID prints Japanese from the Rev 4 dump, with no
+translation pack required.
+
+## Phase 3 — Dictionary replacement
+
+**Status:** Waiting on Phase 2
+
+**Goal:** Replace that unit from an English dictionary entry that is
+longer than the original, keep the next branch correct, and leave the
+dump unchanged.
+
+This completes the manifest first proof.
+
+- [ ] Define the `translations/en-GB/` unit schema
+- [ ] Add one English entry for the Phase 2 unit
+- [ ] Allow the English text to be longer than the Japanese
+- [ ] Keep name codes, speaker labels, and choice structure
+- [ ] Keep the following branch correct
+- [ ] Use Japanese when the English entry is missing
+- [ ] Leave the dump unchanged
+- [ ] Add a test for replacement, fallback, and unchanged dump
+
+**Done when:** the same unit can show longer English from the dictionary,
+the next branch still holds, and the dump is untouched.
+
+## Phase 4 — Native host
+
+**Status:** Waiting on Phase 3
+
+**Goal:** Open a PC program that loads a player-supplied dump and the
+active dictionary.
+
+- [ ] Create the `runtime/` program skeleton
+- [ ] Accept a dump path and a language pack path
+- [ ] Identify the dump before loading game data
+- [ ] Refuse unknown dumps with a clear error
+- [ ] Keep extracted or cached files out of git
+- [ ] Show the Phase 3 unit in a simple PC window
+- [ ] Document how to run the host against a local dump
+
+**Done when:** the native program can open Rev 4, load a dictionary, and
+show the proof unit.
+
+## Phase 5 — Script and renderer
+
+**Status:** Waiting on Phase 4
+
+**Goal:** Draw dictionary text on PC without PlayStation line, bank, or
+font limits.
+
+- [ ] Look up player-facing text by unit ID at runtime
+- [ ] Keep control segments locked
+- [ ] Insert player and character names
+- [ ] Draw speaker labels and other engine text
+- [ ] Draw UTF-8 with a Latin-capable font
+- [ ] Wrap to the current text box
+- [ ] Page when the box is full
+- [ ] Keep scene waits that belong to the script
+- [ ] Do not force translations back into PlayStation line widths
+
+**Done when:** a translated scene can show longer English, wrap, and page,
+while names, speakers, and branches still work.
+
+## Phase 6 — Boot and first scene
+
+**Status:** Waiting on Phase 5
+
+**Goal:** Start the original Rev 4 game on PC and reach a known first
+scene.
+
+- [ ] Load the Rev 4 executable from the dump
+- [ ] Replace PlayStation boot and disc I/O with PC code
+- [ ] Reach the opening and the first interactive screen
+- [ ] Keep original scene flow
+- [ ] Read any player-facing text in that path through the dictionary layer
+- [ ] Verify the path against the dump, not against a remake script
+
+**Done when:** the native program can boot Rev 4 and reach a known first
+scene with dictionary-backed text.
+
+## Phase 7 — Graphics and portraits
+
+**Status:** Waiting on Phase 6
+
+**Goal:** Draw the original visual assets from the player's dump.
+
+- [ ] Load backgrounds, portraits, sprites, and UI art from the dump
+- [ ] Keep original scene composition
+- [ ] Leave the dump unchanged
+- [ ] Do not commit extracted graphics
+
+**Done when:** dialogue and hub screens show the original art from the
+player's dump.
+
+## Phase 8 — Audio and movies
+
+**Status:** Waiting on Phase 6
+
+**Goal:** Play the original music, voice, sound effects, and movies from
+the dump.
+
+- [ ] Play CD-DA from Track 2
+- [ ] Play XA voice from Track 1
+- [ ] Play sound effects and sequenced music
+- [ ] Play opening and other movies
+- [ ] Keep audio timing tied to the original scenes
+
+**Done when:** a known scene can show its original picture, text, and
+sound from the dump.
+
+## Phase 9 — Calendar, stats, and hub
+
+**Status:** Waiting on Phase 6
+
+**Goal:** Run the original dating-sim loop: dates, stats, and the daily
+hub.
+
+- [ ] Keep the original calendar
+- [ ] Keep stats and their original effects
+- [ ] Run the hub and daily command flow
+- [ ] Keep original branches and checks
+- [ ] Show hub text through the dictionary layer
+
+**Done when:** a player can start a Rev 4 game, advance days, and see
+stats change as the original game does.
+
+## Phase 10 — Events and conversations
+
+**Status:** Waiting on Phase 9
+
+**Goal:** Run original events and conversations, including choices.
+
+- [ ] Load event and overlay data from the dump
+- [ ] Keep conversation branch and choice structure
+- [ ] Keep dynamic insertions such as names
+- [ ] Keep speaker labels
+- [ ] Verify one known conversation against the dump
+
+**Done when:** a known event can be played through with correct choices
+and following scenes.
+
+## Phase 11 — Minigames
+
+**Status:** Waiting on Phase 9
+
+**Goal:** Run the original minigames with the original rules.
+
+- [ ] Identify minigame entry points from the dump
+- [ ] Transpose each minigame without rewriting its rules
+- [ ] Keep minigame text on the dictionary path
+- [ ] Verify each minigame against original behaviour
+
+**Done when:** every original minigame can be started and finished on PC.
+
+## Phase 12 — Saves and name entry
+
+**Status:** Waiting on Phase 6
+
+**Goal:** Let a player enter a name, save, and continue on PC.
+
+- [ ] Keep original name-entry flow
+- [ ] Store PC saves outside the dump
+- [ ] Load a saved game back to the same date and stats
+- [ ] Do not commit saves
+- [ ] Decide whether original memory-card images are imported or left aside
+
+**Done when:** a player can name the protagonist, save, quit, and continue.
+
+## Phase 13 — Endings
+
+**Status:** Waiting on Phase 10
+
+**Goal:** Reach the original endings from original conditions.
+
+- [ ] Keep ending conditions and scene flow
+- [ ] Play ending text through the dictionary layer
+- [ ] Play ending movies and audio from the dump
+- [ ] Verify at least one ending path against original behaviour
+
+**Done when:** a Rev 4 playthrough can reach an original ending on PC.
+
+## Phase 14 — Full Rev 4 playthrough
+
+**Status:** Waiting on Phases 7 to 13
+
+**Goal:** Play Rev 4 from boot to an ending on PC with the original logic.
+
+- [ ] Complete a Japanese playthrough from the dump alone
+- [ ] Complete a playthrough with an English dictionary
+- [ ] Confirm missing dictionary units fall back to Japanese
+- [ ] Confirm the dump stays unchanged
+- [ ] Record remaining gaps as later phases or todos
+
+**Done when:** Rev 4 can be played on PC from a player-supplied dump.
+
+## Phase 15 — Translator workflow
+
+**Status:** Can start after Phase 3
+
+**Goal:** Let a community translator build or swap a dictionary without
+rebuilding the disc.
+
+- [ ] Document the dictionary schema
+- [ ] Keep Japanese fallback when a unit is missing
+- [ ] Keep control segments locked
+- [ ] Allow a longer translation than the original
+- [ ] Provide a checker for a dictionary folder
+- [ ] Keep game dumps and extracted Japanese banks out of `translations/`
+
+**Done when:** a translator can add or replace a language pack and load it
+in the native program.
+
+## Phase 16 — Player package
+
+**Status:** Waiting on Phase 14
+
+**Goal:** Anyone can download the program, supply a dump and optional
+dictionary, and play.
+
+- [ ] Build a Windows package that ships no game data
+- [ ] Ask for a dump path on first run
+- [ ] Identify and accept a supported dump
+- [ ] Load Japanese by default, or a chosen dictionary
+- [ ] Document install, dump setup, dictionary setup, and saves
+- [ ] Keep BIOS files and disc images out of the download
+- [ ] Credit prior open-source work that the build actually uses
+
+**Done when:** a new player can download the program, point it at their
+dump and a dictionary, and play.
+
+## Phase 17 — Other dumps
+
+**Status:** After Rev 4 works
+
+**Goal:** Detect every known dump, then add full support in this order.
+
+- [ ] Keep detecting Rev 1, Rev 2, and PlayStation the Best
+- [ ] Add Rev 1 support
+- [ ] Add Rev 2 support
+- [ ] Add PlayStation the Best support
+- [ ] Add Genteiban and PSone Books identities when a dump or verified
+      public record is in hand
+- [ ] Leave unknown dumps refused
+
+No Rev 3 dump is known.
+
+**Done when:** each supported dump can be identified and played through
+the same dictionary path.
+
+## Phase 18 — Later languages
+
+**Status:** After Phase 15
+
+**Goal:** Carry Italian and other languages on the same dictionary shape.
+
+- [ ] Load a non-English pack by the same unit IDs
+- [ ] Draw accented characters
+- [ ] Keep fallback to Japanese
+- [ ] Document how to add a language folder
+
+**Done when:** a second language pack can be swapped in without rewriting
+the game.
+
+## Out of scope
+
+- Shipping or hosting game data
+- Remaining a PlayStation disc patch
+- Rewriting the dating-sim rules as a new game
+- Treating one built-in English pack as the only language
+
+## Evidence
+
+Prefer the player's dump and runtime behaviour. Mark findings as
+Confirmed, Highly likely, Possible, or Speculation.
+
+The sibling folder `../Tokimeki Memorial Forever with You` is the Rev 4
+evidence base. Do not copy its extracted files into this repository.
