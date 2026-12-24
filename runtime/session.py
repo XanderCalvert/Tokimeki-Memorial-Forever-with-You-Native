@@ -16,6 +16,7 @@ if str(TOOLS) not in sys.path:
 if str(RUNTIME) not in sys.path:
     sys.path.insert(0, str(RUNTIME))
 
+import boot
 import check_disc
 import disc
 import scene
@@ -24,6 +25,7 @@ import serifu
 DEFAULT_DICT = ROOT / "translations" / "en-GB"
 PROOF_UNIT_ID = "f15b7969b38797d9"
 DEFAULT_GIVEN_NAME = "Player"
+DEFAULT_SURNAME = "Player"
 
 
 class HostError(Exception):
@@ -108,5 +110,40 @@ def load_scene(
         "title": matched["title"],
         "given_name": given_name,
         "scene": played,
+        "dump_unchanged": True,
+    }
+
+
+def load_boot(
+    dump_path: Path,
+    dict_path: Path | None = None,
+    started: bool = False,
+    surname: str = "",
+    given_name: str = "",
+    nickname: str = "",
+) -> dict:
+    dump_path = Path(dump_path)
+    dict_path = DEFAULT_DICT if dict_path is None else Path(dict_path)
+    before = dump_hashes(dump_path)
+    matched = identify_dump(dump_path)
+    dictionary = serifu.load_dictionary(dict_path)
+    with disc.DiscImage.open(dump_path) as image:
+        booted = boot.boot_dump(
+            image,
+            dictionary,
+            started=started,
+            surname=surname,
+            given_name=given_name,
+            nickname=nickname,
+        )
+    after = dump_hashes(dump_path)
+    if before != after:
+        raise HostError("dump changed while loading")
+    return {
+        "dump": str(dump_path),
+        "dict": str(dict_path),
+        "match": matched["id"],
+        "title": matched["title"],
+        "boot": booted,
         "dump_unchanged": True,
     }

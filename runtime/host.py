@@ -1,8 +1,8 @@
 """Native host for a player-supplied Tokimeki Memorial dump.
 
-Opens a known dump, loads a dictionary, and shows either the Phase 3
-proof unit or a translated scene. Use --headless to print without a
-window.
+Opens a known dump, loads a dictionary, and shows the proof unit, a
+translated scene, or the Rev 4 boot path. Use --headless to print
+without a window.
 """
 from __future__ import annotations
 
@@ -15,14 +15,43 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from session import (
     DEFAULT_DICT,
     DEFAULT_GIVEN_NAME,
+    DEFAULT_SURNAME,
     PROOF_UNIT_ID,
     HostError,
+    load_boot,
     load_proof,
     load_scene,
 )
+import boot as boot_mod
 import disc
+import exe
 import scene as scene_mod
 import serifu
+import strings
+
+
+def continue_boot(
+    session: dict,
+    started: bool = False,
+    surname: str = "",
+    given_name: str = "",
+    nickname: str = "",
+) -> dict:
+    dump_path = Path(session["dump"])
+    dict_path = Path(session["dict"])
+    dictionary = serifu.load_dictionary(dict_path)
+    with disc.DiscImage.open(dump_path) as image:
+        booted = boot_mod.boot_dump(
+            image,
+            dictionary,
+            started=started,
+            surname=surname,
+            given_name=given_name,
+            nickname=nickname,
+        )
+    updated = dict(session)
+    updated["boot"] = booted
+    return updated
 
 
 def configure_stdout() -> None:
@@ -67,6 +96,51 @@ def format_scene(session: dict) -> str:
             lines.extend(page)
         lines.append(f"pages: {len(unit['pages'])}")
         lines.append(f"controls: {','.join(unit['controls']) or '-'}")
+    lines.append(
+        f"dump_unchanged: {'yes' if session['dump_unchanged'] else 'no'}"
+    )
+    return "\n".join(lines)
+
+
+def format_boot(session: dict) -> str:
+    booted = session["boot"]
+    exe_info = booted["exe"]
+    lines = [
+        f"match: {session['match']}",
+        f"title: {session['title']}",
+        f"dict: {session['dict']}",
+        f"cnf_boot: {booted['cnf']['boot']}",
+        f"exe: {exe_info['path']} lba={exe_info['lba']} size={exe_info['size']}",
+        f"pc0: {exe_info['pc0']}",
+        f"t_addr: {exe_info['t_addr']}",
+        f"t_size: {exe_info['t_size']}",
+        f"stack: {exe_info['stack']}",
+        f"mapped: {'yes' if exe_info['mapped'] else 'no'}",
+        f"screen: {booted['screen']}",
+        f"memory_card: {booted['memory_card']['id']} language={booted['memory_card']['language']}",
+        f"memory_card_text: {booted['memory_card']['text']}",
+    ]
+    for movie in booted["opening_files"]:
+        lines.append(
+            f"opening_file: {movie['path']} lba={movie['lba']} size={movie['size']}"
+        )
+    if booted["screen"] == "title":
+        for action in booted["title_actions"]:
+            lines.append(f"title_action: {action}")
+    for prompt in booted["prompts"]:
+        lines.append(
+            f"prompt: {prompt['id']} language={prompt['language']} {prompt['text']}"
+        )
+    if booted["intro"]:
+        lines.append(f"surname: {booted['surname']}")
+        lines.append(f"given_name: {booted['given_name']}")
+        lines.append(f"nickname: {booted['nickname']}")
+        lines.append(f"full_name: {booted['full_name']}")
+        for unit in booted["intro"]:
+            lines.append(f"intro: {unit['id']} language={unit['language']}")
+            for page_index, page in enumerate(unit["pages"], start=1):
+                lines.append(f"page {page_index}:")
+                lines.extend(page)
     lines.append(
         f"dump_unchanged: {'yes' if session['dump_unchanged'] else 'no'}"
     )
@@ -228,6 +302,168 @@ def show_scene_window(session: dict) -> None:
     root.mainloop()
 
 
+def show_boot_window(session: dict) -> None:
+    import tkinter as tk
+    from tkinter import ttk
+
+    root = tk.Tk()
+    root.title("Tokimeki Memorial: Forever with You — Native")
+    root.geometry("760x520+40+40")
+    root.lift()
+
+    frame = ttk.Frame(root, padding=16)
+    frame.pack(fill=tk.BOTH, expand=True)
+
+    ttk.Label(
+        frame,
+        text=f"{session['title']}  [{session['match']}]",
+        font=("Segoe UI", 12, "bold"),
+    ).pack(anchor=tk.W)
+    status = ttk.Label(frame, text="")
+    status.pack(anchor=tk.W, pady=(8, 4))
+    body = tk.Text(frame, wrap=tk.WORD, font=("Segoe UI", 14), height=10)
+    body.pack(fill=tk.BOTH, expand=True, pady=(8, 8))
+    form = ttk.Frame(frame)
+    form.pack(fill=tk.X)
+    buttons = ttk.Frame(frame)
+    buttons.pack(fill=tk.X, pady=(8, 0))
+    footer = ttk.Label(frame, text="Dump unchanged. Movies play in a later phase.")
+    footer.pack(anchor=tk.W, pady=(12, 0))
+
+    state = {
+        "session": session,
+        "page_index": 0,
+        "intro_index": 0,
+        "fields": {},
+    }
+
+    def clear(widget) -> None:
+        for child in widget.winfo_children():
+            child.destroy()
+
+    def set_body(text: str) -> None:
+        body.configure(state=tk.NORMAL)
+        body.delete("1.0", tk.END)
+        body.insert("1.0", text)
+        body.configure(state=tk.DISABLED)
+
+    def show_title() -> None:
+        clear(form)
+        clear(buttons)
+        booted = state["session"]["boot"]
+        status.configure(text="Title")
+        movies = ", ".join(item["path"] for item in booted["opening_files"])
+        set_body(
+            f"{booted['memory_card']['text']}\n\n"
+            f"Executable {booted['exe']['path']} loaded at {booted['exe']['t_addr']}.\n"
+            f"Opening files present: {movies}."
+        )
+        ttk.Button(buttons, text="Game start", command=start_game).pack(
+            side=tk.LEFT, padx=(0, 8)
+        )
+        ttk.Button(buttons, text="Options", command=show_options).pack(side=tk.LEFT)
+
+    def show_options() -> None:
+        clear(form)
+        clear(buttons)
+        overlay = state["session"]["boot"]["options_overlay"]
+        status.configure(text="Options")
+        set_body(
+            f"{overlay['path']} is on the dump. The options screen comes later."
+        )
+        ttk.Button(buttons, text="Back", command=show_title).pack(side=tk.RIGHT)
+
+    def start_game() -> None:
+        state["session"] = continue_boot(state["session"], started=True)
+        show_name_entry()
+
+    def show_name_entry() -> None:
+        clear(form)
+        clear(buttons)
+        booted = state["session"]["boot"]
+        status.configure(text="Name entry")
+        prompt_text = "\n".join(item["text"] for item in booted["prompts"])
+        set_body(prompt_text)
+        labels = ("Surname", "Given name", "Nickname")
+        defaults = (DEFAULT_SURNAME, DEFAULT_GIVEN_NAME, DEFAULT_GIVEN_NAME)
+        state["fields"] = {}
+        for label, default in zip(labels, defaults):
+            row = ttk.Frame(form)
+            row.pack(fill=tk.X, pady=2)
+            ttk.Label(row, text=label, width=12).pack(side=tk.LEFT)
+            entry = ttk.Entry(row)
+            entry.insert(0, default)
+            entry.pack(side=tk.LEFT, fill=tk.X, expand=True)
+            state["fields"][label] = entry
+        ttk.Button(buttons, text="Confirm", command=confirm_names).pack(side=tk.RIGHT)
+
+    def confirm_names() -> None:
+        surname = state["fields"]["Surname"].get()
+        given_name = state["fields"]["Given name"].get()
+        nickname = state["fields"]["Nickname"].get()
+        state["session"] = continue_boot(
+            state["session"],
+            started=True,
+            surname=surname,
+            given_name=given_name,
+            nickname=nickname,
+        )
+        state["intro_index"] = 0
+        state["page_index"] = 0
+        show_intro()
+
+    def show_intro() -> None:
+        clear(form)
+        clear(buttons)
+        booted = state["session"]["boot"]
+        if booted["screen"] != "opening":
+            show_name_entry()
+            return
+        units = booted["intro"]
+        unit = units[state["intro_index"]]
+        pages = unit["pages"] or [[]]
+        page = pages[state["page_index"]]
+        status.configure(
+            text=(
+                f"Opening {unit['id']}  language={unit['language']}  "
+                f"page {state['page_index'] + 1}/{len(pages)}"
+            )
+        )
+        set_body("\n".join(page))
+        ttk.Button(buttons, text="Next", command=advance_intro).pack(side=tk.RIGHT)
+
+    def advance_intro() -> None:
+        booted = state["session"]["boot"]
+        units = booted["intro"]
+        unit = units[state["intro_index"]]
+        if state["page_index"] < len(unit["pages"]) - 1:
+            state["page_index"] += 1
+            show_intro()
+            return
+        if state["intro_index"] < len(units) - 1:
+            state["intro_index"] += 1
+            state["page_index"] = 0
+            show_intro()
+            return
+        clear(form)
+        clear(buttons)
+        status.configure(text="Opening complete")
+        set_body("The opening narration is finished.")
+        ttk.Button(buttons, text="Close", command=root.destroy).pack(side=tk.RIGHT)
+
+    def on_advance(_event=None) -> None:
+        screen = state["session"]["boot"]["screen"]
+        if screen == "opening":
+            advance_intro()
+        elif screen == "name_entry":
+            confirm_names()
+
+    root.bind("<Return>", on_advance)
+    root.bind("<space>", lambda _event: on_advance() if state["session"]["boot"]["screen"] == "opening" else None)
+    show_title()
+    root.mainloop()
+
+
 def main(argv: list[str] | None = None) -> int:
     configure_stdout()
     parser = argparse.ArgumentParser(description=__doc__)
@@ -260,6 +496,26 @@ def main(argv: list[str] | None = None) -> int:
         help="Headless branch choice for a scene",
     )
     parser.add_argument(
+        "--boot",
+        action="store_true",
+        help="Boot Rev 4 and reach the title screen",
+    )
+    parser.add_argument(
+        "--start",
+        action="store_true",
+        help="With --boot, take Game start into name entry",
+    )
+    parser.add_argument(
+        "--surname",
+        default="",
+        help="Surname for the opening name insert",
+    )
+    parser.add_argument(
+        "--nickname",
+        default="",
+        help="Nickname collected at name entry",
+    )
+    parser.add_argument(
         "--headless",
         action="store_true",
         help="Print without opening a window",
@@ -267,7 +523,16 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     try:
-        if args.scene:
+        if args.boot:
+            session = load_boot(
+                Path(args.dump),
+                Path(args.dict),
+                started=args.start or bool(args.surname),
+                surname=args.surname,
+                given_name=args.given_name if args.start or args.surname else "",
+                nickname=args.nickname,
+            )
+        elif args.scene:
             session = load_scene(
                 Path(args.dump),
                 Path(args.dict),
@@ -281,6 +546,9 @@ def main(argv: list[str] | None = None) -> int:
         FileNotFoundError,
         ValueError,
         HostError,
+        boot_mod.BootError,
+        exe.ExeError,
+        strings.StringError,
         scene_mod.SceneError,
         disc.DiscError,
         serifu.ScriptError,
@@ -288,7 +556,11 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: {exc}", file=sys.stderr)
         return 2
 
-    if args.scene:
+    if args.boot:
+        print(format_boot(session), flush=True)
+        if not args.headless:
+            show_boot_window(session)
+    elif args.scene:
         print(format_scene(session), flush=True)
         if not args.headless:
             show_scene_window(session)

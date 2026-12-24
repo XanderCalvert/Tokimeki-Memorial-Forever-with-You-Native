@@ -32,8 +32,8 @@ images, extracted files, BIOS files, or Japanese script dumps.
 | 3 | Dictionary replacement | Done |
 | 4 | Native host | Done |
 | 5 | Script and renderer | Done |
-| 6 | Boot and first scene | Next |
-| 7 | Graphics and portraits | Waiting on Phase 6 |
+| 6 | Boot and first scene | Done |
+| 7 | Graphics and portraits | Next |
 | 8 | Audio and movies | Waiting on Phase 6 |
 | 9 | Calendar, stats, and hub | Waiting on Phase 6 |
 | 10 | Events and conversations | Waiting on Phase 9 |
@@ -202,24 +202,43 @@ choice, both branches hold, and the dump is unchanged.
 
 ## Phase 6 — Boot and first scene
 
-**Status:** Next
+**Status:** Done
 
 **Goal:** Start the original Rev 4 game on PC and reach a known first
 scene.
 
-- [ ] Load the Rev 4 executable from the dump
-- [ ] Replace PlayStation boot and disc I/O with PC code
-- [ ] Reach the opening and the first interactive screen
-- [ ] Keep original scene flow
-- [ ] Read any player-facing text in that path through the dictionary layer
-- [ ] Verify the path against the dump, not against a remake script
+Confirmed on the local Rev 4 dump: `SYSTEM.CNF` boots `PSX.EXE`. The
+executable is a `PS-X EXE` at LBA 24. Name-entry prompts and the opening
+narration live in `CDROM/EXEDIR/NAME_ENT.EXN`. The memory-card check
+string lives in `PSX.EXE`. Title menu text bytes were not found; the
+title screen itself is confirmed visually, and the host uses Game start
+and Options as PC labels for that first interactive screen.
+
+PC code reads the dump, maps the executable into a RAM image, and follows
+the original path: title, Game start, name entry, opening narration. The
+`0x50` opcode in the opening inserts the full name. Original MIPS is not
+executed yet. Opening movies are located on the dump; playback waits on
+Phase 8. The original kana grid waits on Phase 12.
+
+- [x] Load the Rev 4 executable from the dump
+- [x] Replace PlayStation boot and disc I/O with PC code
+- [x] Reach the opening and the first interactive screen
+- [x] Keep original scene flow
+- [x] Read any player-facing text in that path through the dictionary layer
+- [x] Verify the path against the dump, not against a remake script
 
 **Done when:** the native program can boot Rev 4 and reach a known first
 scene with dictionary-backed text.
 
+**Proof of completion:** `runtime/host.py --boot` loads Rev 4 `PSX.EXE`
+from the dump, maps it at `0x80041000`, and reaches the title screen.
+Game start shows dictionary-backed name-entry prompts, the opening
+narration inserts the player name at `0x50`, missing entries fall back
+to Japanese, and the dump stays unchanged.
+
 ## Phase 7 — Graphics and portraits
 
-**Status:** Waiting on Phase 6
+**Status:** Next
 
 **Goal:** Draw the original visual assets from the player's dump.
 

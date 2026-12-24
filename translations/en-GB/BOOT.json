@@ -1,0 +1,32 @@
+{
+  "2b1f0111f2e10693": {
+    "id": "2b1f0111f2e10693",
+    "source_sha256": "700972d0d7994033974205e78090ad446520c1282d66314a338857f491ac8b16",
+    "english": "Checking the memory card"
+  },
+  "e1f6fa52bdb1dde0": {
+    "id": "e1f6fa52bdb1dde0",
+    "source_sha256": "65c5033edf0ffcaf43d28d3ddb34d798db13ba2ed80bde2ca34c5fb084c0ea9d",
+    "english": "Will you tell me your surname?"
+  },
+  "ae6fddd335d53963": {
+    "id": "ae6fddd335d53963",
+    "source_sha256": "017275c4714bcc741502f9887db37d8b5c6509b0788764c484daae7bd6638d63",
+    "english": "What is your given name?"
+  },
+  "40e868fca2091aa0": {
+    "id": "40e868fca2091aa0",
+    "source_sha256": "f988256c7734ae4decca9633de1aa87bc6f57bc56324d818ff7607d93d91ed6f",
+    "english": "Then, what nickname should I use?"
+  },
+  "f6eb7cb11624cb40": {
+    "id": "f6eb7cb11624cb40",
+    "source_sha256": "edc80485d120f5ebd432e9001ae3dba41c5a0d96c33efbaa2564fdd45edce5cd",
+    "english": "My name is {name}.\nThis is Kirameki Private High School.\nI am a new student here."
+  },
+  "c8bb39497c368b09": {
+    "id": "c8bb39497c368b09",
+    "source_sha256": "4b7c55b053cb7207e17b56c22e9a04df188a6d07e56c0b5b1952109c83008540",
+    "english": "I thought it was impossible.\nIt was my first choice,\nbut luckily I managed to pass."
+  }
+}

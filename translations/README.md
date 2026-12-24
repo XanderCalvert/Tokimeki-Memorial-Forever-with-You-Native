@@ -31,6 +31,11 @@ folder has no entry for that ID, the Japanese dump text is used.
 `runtime/host.py` loads `en-GB/` by default. Pass `--dict` to point the
 host at another language pack folder.
 
+Boot and name-entry strings use a shorter entry in `BOOT.json`. The ID
+is still the first 16 hex digits of SHA-256, over dump path, offset, and
+raw bytes. `english` is the player-facing line. `{name}` is replaced
+with the full name on the opening narration.
+
 Rules for a pack:
 
 - Japanese from the dump is the fallback.
@@ -38,6 +43,7 @@ Rules for a pack:
 - Keep name codes, speaker labels, and choice structure.
 - Leave pointer-prefix text segments empty. The renderer skips those
   bytes and draws the spoken line.
+- Keep `{name}` in an opening line that inserts the player name.
 - Do not put game dumps or extracted Japanese banks in this folder.
 
 English is first. Later languages reuse the same unit IDs.
