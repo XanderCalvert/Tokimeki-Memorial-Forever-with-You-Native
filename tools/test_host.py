@@ -77,6 +77,51 @@ class HostSessionTests(unittest.TestCase):
         )
         self.assertEqual(sha1_file(track1), before)
 
+    @unittest.skipUnless(REV4_CUE.exists(), "local Rev 4 dump is not present")
+    def test_rev4_scene_wraps_and_branches(self) -> None:
+        track1 = REV4_CUE.with_name(
+            "Tokimeki Memorial - Forever with You (Japan) (Rev 4) (Track 1).bin"
+        )
+        before = sha1_file(track1)
+        loaded = session.load_scene(REV4_CUE, given_name="Alex", choice=0)
+        played = loaded["scene"]
+        self.assertEqual(loaded["match"], "japan-rev4")
+        self.assertEqual(played["speaker"], "Shiori")
+        self.assertTrue(loaded["dump_unchanged"])
+        opening_ids = [unit["id"] for unit in played["opening"]]
+        self.assertEqual(opening_ids[-1], session.PROOF_UNIT_ID)
+        name_unit = next(
+            unit for unit in played["opening"] if unit["id"] == "dc8f4627f19c006f"
+        )
+        self.assertIn("Alex", name_unit["player_text"])
+        self.assertIn("50", name_unit["controls"])
+        choice = played["opening"][-1]
+        self.assertEqual(choice["choices"][0][:2], "Do")
+        self.assertIn("71", choice["controls"])
+        branch_ids = [unit["id"] for unit in played["branch"]]
+        self.assertEqual(branch_ids[0], "a8b506ab5b619a68")
+        long_unit = played["branch"][0]
+        self.assertGreater(len(long_unit["pages"]), 1)
+        self.assertEqual(
+            host.main(
+                [
+                    "--dump",
+                    str(REV4_CUE),
+                    "--scene",
+                    "--given-name",
+                    "Alex",
+                    "--choice",
+                    "1",
+                    "--headless",
+                ]
+            ),
+            0,
+        )
+        lower = session.load_scene(REV4_CUE, given_name="Alex", choice=1)
+        self.assertEqual(lower["scene"]["branch"][0]["id"], "ff6acd0fd9bb6059")
+        self.assertNotIn("Alex", lower["scene"]["branch"][0]["player_text"])
+        self.assertEqual(sha1_file(track1), before)
+
 
 if __name__ == "__main__":
     unittest.main()

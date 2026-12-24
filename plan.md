@@ -31,8 +31,8 @@ images, extracted files, BIOS files, or Japanese script dumps.
 | 2 | Dialogue unit lookup | Done |
 | 3 | Dictionary replacement | Done |
 | 4 | Native host | Done |
-| 5 | Script and renderer | Next |
-| 6 | Boot and first scene | Waiting on Phase 5 |
+| 5 | Script and renderer | Done |
+| 6 | Boot and first scene | Next |
 | 7 | Graphics and portraits | Waiting on Phase 6 |
 | 8 | Audio and movies | Waiting on Phase 6 |
 | 9 | Calendar, stats, and hub | Waiting on Phase 6 |
@@ -177,27 +177,32 @@ dump stays unchanged.
 
 ## Phase 5 — Script and renderer
 
-**Status:** Next
+**Status:** Done
 
 **Goal:** Draw dictionary text on PC without PlayStation line, bank, or
 font limits.
 
-- [ ] Look up player-facing text by unit ID at runtime
-- [ ] Keep control segments locked
-- [ ] Insert player and character names
-- [ ] Draw speaker labels and other engine text
-- [ ] Draw UTF-8 with a Latin-capable font
-- [ ] Wrap to the current text box
-- [ ] Page when the box is full
-- [ ] Keep scene waits that belong to the script
-- [ ] Do not force translations back into PlayStation line widths
+- [x] Look up player-facing text by unit ID at runtime
+- [x] Keep control segments locked
+- [x] Insert player and character names
+- [x] Draw speaker labels and other engine text
+- [x] Draw UTF-8 with a Latin-capable font
+- [x] Wrap to the current text box
+- [x] Page when the box is full
+- [x] Keep scene waits that belong to the script
+- [x] Do not force translations back into PlayStation line widths
 
 **Done when:** a translated scene can show longer English, wrap, and page,
 while names, speakers, and branches still work.
 
+**Proof of completion:** `runtime/host.py --scene` plays the first Shiori
+encounter from Rev 4 unit IDs. Longer English wraps and pages, `Alex` is
+inserted at `0x50`, Shiori is the speaker, `0x71` still splits the
+choice, both branches hold, and the dump is unchanged.
+
 ## Phase 6 — Boot and first scene
 
-**Status:** Waiting on Phase 5
+**Status:** Next
 
 **Goal:** Start the original Rev 4 game on PC and reach a known first
 scene.
