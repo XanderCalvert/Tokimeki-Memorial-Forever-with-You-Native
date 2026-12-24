@@ -4,9 +4,10 @@ Living sequence for the native port. Goals stay in [MANIFEST.md](MANIFEST.md).
 Rules stay in [AGENTS.md](AGENTS.md).
 
 This document can grow or change when the work needs it. Point to a phase
-by number, for example `Phase 2`. Each phase has a goal and todos. Keep
-each todo small enough to verify. Ship no game data. Leave the player's
-dump unchanged.
+by number, for example `Phase 2`. Each phase has a goal and todos. When a
+phase is marked Done, add a proof of completion: one or two sentences
+saying what that phase actually accomplished. Keep each todo small enough
+to verify. Ship no game data. Leave the player's dump unchanged.
 
 ## End state
 
@@ -27,8 +28,8 @@ images, extracted files, BIOS files, or Japanese script dumps.
 |---|---|---|
 | 0 | Foundations | Done |
 | 1 | Rev 4 disc access | Done |
-| 2 | Dialogue unit lookup | Next |
-| 3 | Dictionary replacement | Waiting on Phase 2 |
+| 2 | Dialogue unit lookup | Done |
+| 3 | Dictionary replacement | Next |
 | 4 | Native host | Waiting on Phase 3 |
 | 5 | Script and renderer | Waiting on Phase 4 |
 | 6 | Boot and first scene | Waiting on Phase 5 |
@@ -62,6 +63,10 @@ game data out of git.
 - [x] Identify every local dump with `tools/check_sources.py`
 - [x] Publish the public GitHub repository
 
+**Proof of completion:** The public repo records dump identities and can
+identify a player-supplied disc without storing game data. Local Rev 1,
+Rev 2, Rev 4, and PlayStation the Best dumps match those identities.
+
 ## Phase 1 — Rev 4 disc access
 
 **Status:** Done
@@ -85,9 +90,13 @@ the filesystem are not supported by this dump.
 **Done when:** a command can open Rev 4, read one named file, and leave
 the dump unchanged.
 
+**Proof of completion:** `tools/read_disc_file.py` opens the local Rev 4
+dump and reads `SYSTEM.CNF` from LBA 23. The dump hash stays the same
+after the read.
+
 ## Phase 2 — Dialogue unit lookup
 
-**Status:** Next
+**Status:** Done
 
 **Goal:** Resolve one dialogue unit by ID and show the Japanese fallback
 from the dump.
@@ -95,21 +104,30 @@ from the dump.
 This is the first runtime proof in `AGENTS.md`. A command-line lookup is
 enough. A full game window is not required yet.
 
-- [ ] Choose one Rev 4 dialogue unit from the sibling catalogue
-- [ ] Resolve that unit by its stable ID
-- [ ] Split the unit into text and locked control segments
-- [ ] Print the Japanese fallback from the dump
-- [ ] Fall back to Japanese when no dictionary entry exists
-- [ ] Leave structural controls in place
-- [ ] Confirm the dump is unchanged
-- [ ] Add a test for the lookup and fallback path
+Confirmed on the local Rev 4 dump: unit `f15b7969b38797d9` is
+`SERIFU/GEKO.BIN` at `0x001c9c`. The ID matches the sibling catalogue.
+Lookup prints Japanese from the dump, keeps the `0x71` control locked,
+and leaves the dump unchanged. No dictionary entry is required.
+
+- [x] Choose one Rev 4 dialogue unit from the sibling catalogue
+- [x] Resolve that unit by its stable ID
+- [x] Split the unit into text and locked control segments
+- [x] Print the Japanese fallback from the dump
+- [x] Fall back to Japanese when no dictionary entry exists
+- [x] Leave structural controls in place
+- [x] Confirm the dump is unchanged
+- [x] Add a test for the lookup and fallback path
 
 **Done when:** one unit ID prints Japanese from the Rev 4 dump, with no
 translation pack required.
 
+**Proof of completion:** `tools/lookup_unit.py` resolves unit
+`f15b7969b38797d9` from the Rev 4 dump and prints the Japanese fallback.
+The `0x71` control stays locked, and the dump is unchanged.
+
 ## Phase 3 — Dictionary replacement
 
-**Status:** Waiting on Phase 2
+**Status:** Next
 
 **Goal:** Replace that unit from an English dictionary entry that is
 longer than the original, keep the next branch correct, and leave the
