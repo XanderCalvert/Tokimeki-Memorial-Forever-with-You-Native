@@ -5,7 +5,9 @@ already used by the sibling research project. Hashes identify a disc. They
 are not a source of game data.
 
 Track 1 is MODE2/2352. Track 2 is CD-DA and is the same audio dump on the
-1995 original pressings listed here.
+1995 original pressings listed here. Confirmed on the local Rev 4 dump:
+`/CDROM/DADIR/TR02.DA` points at absolute LBA 298664, Track 1 sector
+count plus the 150-sector pregap. Playback reads the Track 2 bin.
 
 | ID | Release | Serial | Header | Track 1 size | Track 1 SHA-1 |
 |---|---|---|---|---:|---|

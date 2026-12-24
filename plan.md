@@ -34,7 +34,7 @@ images, extracted files, BIOS files, or Japanese script dumps.
 | 5 | Script and renderer | Done |
 | 6 | Boot and first scene | Done |
 | 7 | Graphics and portraits | Done |
-| 8 | Audio and movies | Next |
+| 8 | Audio and movies | Done |
 | 9 | Calendar, stats, and hub | Waiting on Phase 6 |
 | 10 | Events and conversations | Waiting on Phase 9 |
 | 11 | Minigames | Waiting on Phase 9 |
@@ -217,8 +217,8 @@ and Options as PC labels for that first interactive screen.
 PC code reads the dump, maps the executable into a RAM image, and follows
 the original path: title, Game start, name entry, opening narration. The
 `0x50` opcode in the opening inserts the full name. Original MIPS is not
-executed yet. Opening movies are located on the dump; playback waits on
-Phase 8. The original kana grid waits on Phase 12.
+executed yet. Opening movies play from the dump in Phase 8. The original
+kana grid waits on Phase 12.
 
 - [x] Load the Rev 4 executable from the dump
 - [x] Replace PlayStation boot and disc I/O with PC code
@@ -265,19 +265,31 @@ not Confirmed.
 
 ## Phase 8 — Audio and movies
 
-**Status:** Next
+**Status:** Done
 
 **Goal:** Play the original music, voice, sound effects, and movies from
 the dump.
 
-- [ ] Play CD-DA from Track 2
-- [ ] Play XA voice from Track 1
-- [ ] Play sound effects and sequenced music
-- [ ] Play opening and other movies
-- [ ] Keep audio timing tied to the original scenes
+Confirmed on the local Rev 4 dump: Track 2 is CD-DA. `/CDROM/XA_G/*.XA`
+files are Form 2 XA. `.VH` banks start with `pBAV`. `.SEQ` files keep
+an 80-byte Konami prefix, then a Sony `pQES` header. `/KONAMIC3.STR`
+and `/OPENXA.STR` are STR movies with MDEC video and XA audio.
+
+- [x] Play CD-DA from Track 2
+- [x] Play XA voice from Track 1
+- [x] Play sound effects and sequenced music
+- [x] Play opening and other movies
+- [x] Keep audio timing tied to the original scenes
 
 **Done when:** a known scene can show its original picture, text, and
 sound from the dump.
+
+**Proof of completion:** `runtime/host.py --scene` draws the first
+Shiori encounter and plays dump `FUJI_VOL` music. `PSX.EXE` character
+slot 0 points at `FUJISAKI.XA` and `FUJI_VOL`. `--cdda`, `--xa`,
+`--seq`, `--sfx`, and `--movie` play Track 2, one XA clip, sequenced
+music, a COM_MIX effect, and the opening STR movies. The dump stays
+unchanged. The first-encounter voice clip ID is not Confirmed.
 
 ## Phase 9 — Calendar, stats, and hub
 
