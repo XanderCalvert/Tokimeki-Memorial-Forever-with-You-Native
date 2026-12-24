@@ -1,0 +1,76 @@
+"""Load a player-supplied dump and dictionary for the native host.
+
+Identifies the dump before reading game data. Unknown dumps are refused.
+The dump is not written.
+"""
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+TOOLS = ROOT / "tools"
+if str(TOOLS) not in sys.path:
+    sys.path.insert(0, str(TOOLS))
+
+import check_disc
+import disc
+import serifu
+
+DEFAULT_DICT = ROOT / "translations" / "en-GB"
+PROOF_UNIT_ID = "f15b7969b38797d9"
+
+
+class HostError(Exception):
+    pass
+
+
+def dump_hashes(target: Path) -> list[str]:
+    _cue, tracks = check_disc.resolve_tracks(target)
+    return [check_disc.sha1_file(path) for path in tracks]
+
+
+def identify_dump(target: Path) -> dict:
+    db = check_disc.load_db(check_disc.DEFAULT_DB)
+    _cue, tracks = check_disc.resolve_tracks(target)
+    hashed = check_disc.hash_tracks(tracks)
+    matched = check_disc.match_disc(db, hashed)
+    if matched is None:
+        raise HostError(f"unknown dump: {target}")
+    shared = db.get("shared_track2")
+    if shared and len(hashed) > 1:
+        track2_ok = (
+            hashed[1]["sha1"] == shared["sha1"] and hashed[1]["size"] == shared["size"]
+        )
+        if not track2_ok:
+            raise HostError(f"unexpected Track 2 for {matched['id']}")
+    return matched
+
+
+def load_proof(
+    dump_path: Path,
+    dict_path: Path | None = None,
+    unit_id: str = PROOF_UNIT_ID,
+) -> dict:
+    dump_path = Path(dump_path)
+    dict_path = DEFAULT_DICT if dict_path is None else Path(dict_path)
+    before = dump_hashes(dump_path)
+    matched = identify_dump(dump_path)
+    with disc.DiscImage.open(dump_path) as image:
+        units = serifu.load_units(image)
+        unit = serifu.find_unit(units, unit_id)
+        following = serifu.next_unit(units, unit)
+    resolved = serifu.resolve_unit(
+        unit, serifu.load_dictionary(dict_path), following
+    )
+    after = dump_hashes(dump_path)
+    if before != after:
+        raise HostError("dump changed while loading")
+    return {
+        "dump": str(dump_path),
+        "dict": str(dict_path),
+        "match": matched["id"],
+        "title": matched["title"],
+        "unit": resolved,
+        "dump_unchanged": True,
+    }
