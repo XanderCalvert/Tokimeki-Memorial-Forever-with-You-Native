@@ -33,8 +33,8 @@ images, extracted files, BIOS files, or Japanese script dumps.
 | 4 | Native host | Done |
 | 5 | Script and renderer | Done |
 | 6 | Boot and first scene | Done |
-| 7 | Graphics and portraits | Next |
-| 8 | Audio and movies | Waiting on Phase 6 |
+| 7 | Graphics and portraits | Done |
+| 8 | Audio and movies | Next |
 | 9 | Calendar, stats, and hub | Waiting on Phase 6 |
 | 10 | Events and conversations | Waiting on Phase 9 |
 | 11 | Minigames | Waiting on Phase 9 |
@@ -238,21 +238,34 @@ to Japanese, and the dump stays unchanged.
 
 ## Phase 7 — Graphics and portraits
 
-**Status:** Next
+**Status:** Done
 
 **Goal:** Draw the original visual assets from the player's dump.
 
-- [ ] Load backgrounds, portraits, sprites, and UI art from the dump
-- [ ] Keep original scene composition
-- [ ] Leave the dump unchanged
-- [ ] Do not commit extracted graphics
+Confirmed on the local Rev 4 dump: dialogue uses `BS/D_01_49.BS` and
+`BUSTUP/HU01.BIN`. Hub and dialogue UI use `FUKUTEST/MAINROM.NBN`,
+`FUKUTEST/EXAMINE.NBN`, and palettes in `PSX.EXE`. `BS/X_02_07.BS` is
+the day view of the hub bedroom window. Night lighting for that window
+was not found as a dump still.
+
+- [x] Load backgrounds, portraits, sprites, and UI art from the dump
+- [x] Keep original scene composition
+- [x] Leave the dump unchanged
+- [x] Do not commit extracted graphics
 
 **Done when:** dialogue and hub screens show the original art from the
 player's dump.
 
+**Proof of completion:** `runtime/host.py --scene` draws the first
+Shiori encounter from dump street art, the HU01 bust, mint checker, and
+date glyphs. `--hub` draws the first hub from dump checker, stats,
+command-style icons, and the day bedroom window. The dump stays
+unchanged. Extracted graphics are not committed. Night hub lighting is
+not Confirmed.
+
 ## Phase 8 — Audio and movies
 
-**Status:** Waiting on Phase 6
+**Status:** Next
 
 **Goal:** Play the original music, voice, sound effects, and movies from
 the dump.

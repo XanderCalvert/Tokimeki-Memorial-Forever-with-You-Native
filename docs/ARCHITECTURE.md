@@ -61,6 +61,13 @@ and Options as PC labels for that screen. Opening movie files are
 present on the dump; playback is later. Original MIPS is not executed
 yet.
 
+Confirmed on the local Rev 4 dump: `--scene` draws `BS/D_01_49.BS`,
+`BUSTUP/HU01.BIN`, the mint checker from `FUKUTEST/MAINROM.NBN`, and
+date glyphs from `FUKUTEST/EXAMINE.NBN`. `--hub` draws the same UI
+sheets plus the day bedroom still `BS/X_02_07.BS`. Palettes come from
+`PSX.EXE`. Night lighting for the hub bedroom is not Confirmed. Exact
+MIPS placement is not Confirmed. The dump stays unchanged.
+
 ## First proof
 
 Open Rev 4, resolve one unit, show Japanese, then show a longer English
