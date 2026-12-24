@@ -14,6 +14,7 @@ if str(RUNTIME) not in sys.path:
     sys.path.insert(0, str(RUNTIME))
 
 import disc
+import event
 import layout
 import script
 import serifu
@@ -112,4 +113,16 @@ def play_scene(
         "opening": opening,
         "branch": branch,
         "units": opening + branch,
+        "source": scene.get("source_file"),
+        "overlay": scene.get("overlay"),
+        "event_bytecode": scene.get("event_bytecode"),
+        "group_order": scene.get("group_order"),
+        "speaker_language": (scene.get("speaker_entry") or {}).get("language"),
     }
+
+
+def load_dump_scene(
+    image: disc.DiscImage,
+    dictionary: dict[str, dict],
+) -> dict:
+    return event.load_geko_first(image, dictionary)

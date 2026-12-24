@@ -30,6 +30,7 @@ import bs
 import bustup
 import cdda
 import disc
+import event
 import exe
 import calendar as calendar_mod
 import gfx
@@ -100,9 +101,17 @@ def format_scene(session: dict) -> str:
         f"dict: {session['dict']}",
         f"scene: {played['id']}",
         f"speaker: {played['speaker']}",
+        f"scene_source: {played.get('source') or 'mapped'}",
+        f"scene_overlay: {played.get('overlay') or 'none'}",
         f"given_name: {session['given_name']}",
         f"choice: {played['choice'] if played['choice'] is not None else 'none'}",
     ]
+    if played.get("event_bytecode"):
+        lines.append(f"event_bytecode: {played['event_bytecode']}")
+    if played.get("group_order"):
+        lines.append(f"group_order: {played['group_order']}")
+    if played.get("speaker_language"):
+        lines.append(f"speaker_language: {played['speaker_language']}")
     for unit in played["units"]:
         lines.append(f"unit: {unit['id']} language={unit['language']}")
         if unit.get("choices"):
@@ -896,8 +905,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--scene",
         nargs="?",
-        const=str(scene_mod.DEFAULT_SCENE),
-        help="Play a scene file, default the Shiori first encounter",
+        const="dump",
+        default=None,
+        help="Play the dump Shiori encounter, or a scene file path",
     )
     parser.add_argument(
         "--given-name",
@@ -1008,11 +1018,11 @@ def main(argv: list[str] | None = None) -> int:
                 given_name=args.given_name if args.start or args.surname else "",
                 nickname=args.nickname,
             )
-        elif args.scene:
+        elif args.scene is not None:
             session = load_scene(
                 Path(args.dump),
                 Path(args.dict),
-                Path(args.scene),
+                None if args.scene == "dump" else Path(args.scene),
                 args.given_name,
                 args.choice,
             )
@@ -1026,6 +1036,7 @@ def main(argv: list[str] | None = None) -> int:
         exe.ExeError,
         strings.StringError,
         scene_mod.SceneError,
+        event.EventError,
         disc.DiscError,
         serifu.ScriptError,
         bs.BsError,

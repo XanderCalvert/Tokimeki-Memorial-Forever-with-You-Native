@@ -19,6 +19,7 @@ if str(RUNTIME) not in sys.path:
 import boot
 import check_disc
 import disc
+import event
 import gfx
 import hub as hub_mod
 import scene
@@ -98,9 +99,12 @@ def load_scene(
     dict_path = DEFAULT_DICT if dict_path is None else Path(dict_path)
     before = dump_hashes(dump_path)
     matched = identify_dump(dump_path)
-    scene_def = scene.load_scene_def(scene_path)
     dictionary = serifu.load_dictionary(dict_path)
     with disc.DiscImage.open(dump_path) as image:
+        if scene_path is None:
+            scene_def = event.load_geko_first(image, dictionary)
+        else:
+            scene_def = scene.load_scene_def(scene_path)
         played = scene.play_scene(
             image, dictionary, scene_def, given_name, choice
         )
