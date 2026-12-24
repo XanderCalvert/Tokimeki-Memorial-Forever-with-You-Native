@@ -30,7 +30,10 @@ text. Control segments stay in place.
 ## 4. Dictionary and renderer
 
 At runtime the game asks for a unit ID. The active dictionary answers. If
-the unit is missing, the Japanese dump text is used.
+the unit is missing, the Japanese dump text is used. Confirmed on the
+local Rev 4 dump: unit `f15b7969b38797d9` can be replaced from a longer
+English dictionary entry while the `0x71` control and the following unit
+stay in place.
 
 The renderer draws UTF-8, wraps to the current box, and pages when the
 box is full. PlayStation line width, pair fonts, and bank packing are not

@@ -202,6 +202,52 @@ def find_unit(units: list[Unit], wanted_id: str) -> Unit:
     return matches[0]
 
 
+def next_unit(units: list[Unit], unit: Unit) -> Unit | None:
+    later = [
+        candidate
+        for candidate in units
+        if candidate.source_file == unit.source_file and candidate.start >= unit.end
+    ]
+    if not later:
+        return None
+    return min(later, key=lambda candidate: candidate.start)
+
+
+def expected_dictionary_shape(unit: Unit) -> list[tuple[str, int]]:
+    shape = []
+    for index, segment in enumerate(unit.segments):
+        if segment.type == "text":
+            shape.append(("text", index))
+        elif segment.type == "text_suspect":
+            shape.append(("suspect_ref", index))
+        else:
+            shape.append(("control_ref", index))
+    return shape
+
+
+def validate_dictionary_entry(unit: Unit, entry: dict) -> None:
+    segments = entry.get("segments")
+    if not isinstance(segments, list):
+        raise ScriptError(f"dictionary entry {unit.id} has no segments")
+    expected = expected_dictionary_shape(unit)
+    if len(segments) != len(expected):
+        raise ScriptError(f"dictionary entry {unit.id} does not match the unit shape")
+    for item, (wanted_type, wanted_index) in zip(segments, expected):
+        if not isinstance(item, dict):
+            raise ScriptError(f"dictionary entry {unit.id} has a bad segment")
+        if item.get("type") != wanted_type or item.get("source_segment") != wanted_index:
+            raise ScriptError(
+                f"dictionary entry {unit.id} changes locked segment {wanted_index}"
+            )
+        if wanted_type != "text" and item.get("english"):
+            raise ScriptError(
+                f"dictionary entry {unit.id} writes text into a locked segment"
+            )
+    source_sha = entry.get("source_unit_sha256")
+    if source_sha and source_sha != sha256_hex(unit.raw):
+        raise ScriptError(f"dictionary entry {unit.id} is stale for this dump")
+
+
 def load_dictionary(folder: Path) -> dict[str, dict]:
     entries: dict[str, dict] = {}
     if not folder.is_dir():
@@ -220,27 +266,71 @@ def load_dictionary(folder: Path) -> dict[str, dict]:
 def dictionary_text(unit: Unit, entry: dict | None) -> str | None:
     if not entry:
         return None
-    segments = entry.get("segments")
-    if not isinstance(segments, list):
-        return None
+    validate_dictionary_entry(unit, entry)
     texts = []
     saw_english = False
-    for item in segments:
-        if not isinstance(item, dict) or item.get("type") != "text":
+    for index, segment in enumerate(unit.segments):
+        if segment.type != "text":
             continue
-        english = str(item.get("english", ""))
+        english = str(entry["segments"][index].get("english", ""))
         if english:
             saw_english = True
-        texts.append(english)
+            texts.append(english)
+        else:
+            texts.append(segment.text)
     if not saw_english:
         return None
     return "".join(texts)
 
 
-def resolve_unit(unit: Unit, dictionary: dict[str, dict] | None = None) -> dict:
+def resolved_segments(unit: Unit, entry: dict | None, fallback: bool) -> list[dict]:
+    resolved = []
+    for index, segment in enumerate(unit.segments):
+        text = segment.text
+        if not fallback and entry is not None and segment.type == "text":
+            for item in entry["segments"]:
+                if item.get("type") == "text" and item.get("source_segment") == index:
+                    english = str(item.get("english", ""))
+                    if english:
+                        text = english
+                    break
+        resolved.append(
+            {
+                "type": segment.type,
+                "offset": segment.offset,
+                "hex": segment.hex,
+                "text": text,
+                "locked": segment.type != "text",
+            }
+        )
+    return resolved
+
+
+def resolved_template(segments: list[dict]) -> str:
+    parts = []
+    for segment in segments:
+        if segment["type"] == "text":
+            parts.append(segment["text"])
+        elif segment["type"] == "text_suspect":
+            parts.append(f"[SUSPECT_{segment['hex'].upper()}]")
+        else:
+            parts.append(f"[CTRL_{segment['hex'].upper()}]")
+    return "".join(parts)
+
+
+def resolve_unit(
+    unit: Unit,
+    dictionary: dict[str, dict] | None = None,
+    following: Unit | None = None,
+) -> dict:
     dictionary = dictionary or {}
-    translated = dictionary_text(unit, dictionary.get(unit.id))
+    entry = dictionary.get(unit.id)
+    translated = dictionary_text(unit, entry)
     fallback = translated is None
+    segments = resolved_segments(unit, entry, fallback)
+    text = unit.japanese if fallback else "".join(
+        segment["text"] for segment in segments if segment["type"] == "text"
+    )
     return {
         "id": unit.id,
         "source_file": unit.source_file,
@@ -249,16 +339,10 @@ def resolve_unit(unit: Unit, dictionary: dict[str, dict] | None = None) -> dict:
         "language": "ja" if fallback else "en",
         "fallback": fallback,
         "japanese": unit.japanese,
-        "text": unit.japanese if fallback else translated,
-        "template": unit.template,
-        "segments": [
-            {
-                "type": segment.type,
-                "offset": segment.offset,
-                "hex": segment.hex,
-                "text": segment.text,
-                "locked": segment.type != "text",
-            }
-            for segment in unit.segments
-        ],
+        "text": text,
+        "template": unit.template if fallback else resolved_template(segments),
+        "longer_than_japanese": (not fallback) and len(text) > len(unit.japanese),
+        "next_id": None if following is None else following.id,
+        "next_offset": None if following is None else f"0x{following.start:06x}",
+        "segments": segments,
     }

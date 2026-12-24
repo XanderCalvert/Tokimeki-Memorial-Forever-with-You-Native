@@ -1,0 +1,27 @@
+{
+  "f15b7969b38797d9": {
+    "id": "f15b7969b38797d9",
+    "source_unit_sha256": "7c537c25b7dec97e0519023caf8dbe2a871a5b4dbce7415199f477eec974eca8",
+    "status": "translated",
+    "segments": [
+      {
+        "type": "text",
+        "source_segment": 0,
+        "english": "Do you want to walk home with me after this?"
+      },
+      {
+        "type": "control_ref",
+        "source_segment": 1
+      },
+      {
+        "type": "text",
+        "source_segment": 2,
+        "english": "Yes, that sounds good. I will go on ahead now."
+      }
+    ],
+    "english_preview": "Do you want to walk home with me after this?[CTRL_71]Yes, that sounds good. I will go on ahead now.",
+    "translator_notes": "Phase 3 proof entry. The English is longer than the Japanese dump text.",
+    "reviewer_notes": "",
+    "runtime_evidence": []
+  }
+}
