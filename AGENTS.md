@@ -41,7 +41,9 @@ model.
   project's README.
 - The sibling research folder
   `../Tokimeki Memorial Forever with You` is the Rev 4 evidence base. Do
-  not copy its dumps or extracted files into this repository.
+  not copy its extracted files into this repository.
+- Keep local dumps in `source/<disc-id>/`. Never commit anything from
+  `source/` except `source/README.md`.
 
 ## Git
 

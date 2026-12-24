@@ -1,34 +1,53 @@
 # Tokimeki Memorial: Forever with You — Native
 
-Native PC port of the PlayStation game. You supply a dump of a copy you
-own. This repository contains tools and project rules, not game data.
+Native PC port of the PlayStation game *Tokimeki Memorial: Forever with You*.
+
+You supply a dump of a copy you already own. The program keeps the original
+game logic — dates, stats, branches, choices, name insertion, and scene
+flow — and lifts the PlayStation text limits so community translation
+dictionaries can be swapped in. English is first. The same dictionary
+shape should later carry Italian and other languages without rewriting
+the game.
+
+This repository stores tools, hashes, and project rules. It does not ship
+disc images, extracted files, BIOS files, or Japanese script dumps.
 
 Read [MANIFEST.md](MANIFEST.md) for the goals and [AGENTS.md](AGENTS.md)
 for the working rules.
+
+## Why this exists
+
+The original engine stores Shift-JIS in fixed banks, draws full-width
+cells, and expects short Japanese lines. English patches that stay on the
+PlayStation disc still have to fit those limits. A later language hits
+the same wall.
+
+This port keeps the game and moves the words out of that wall. Japanese
+from the dump is the fallback when a unit has no translation.
 
 ## Current state
 
 Foundations only:
 
 - known dump identities in [`data/discs.json`](data/discs.json)
-- a checker that identifies a dump you already have
+- a checker that identifies dumps kept in `source/`
 - empty folders for the runtime and the English dictionary
 
-The runtime itself is not here yet.
+The runtime itself is not here yet. The first fully supported dump is
+Japan Rev 4 (`SLPS-00065`, `VER143`). Other known dumps are detected first.
+
+The first proof is: open a Rev 4 dump, resolve one dialogue unit by ID,
+show the Japanese fallback, then replace that unit from a longer English
+dictionary entry without changing the dump.
 
 ## Check a dump
 
-Put your own `.cue` and `.bin` files in `disc/`, or pass a path:
+Keep dumps in `source/`, one folder per release. See
+[`source/README.md`](source/README.md).
 
 ```powershell
-python tools/check_disc.py "disc/Tokimeki Memorial - Forever with You (Japan) (Rev 4).cue"
-```
-
-The Rev 4 dump already used by the sibling research project can be checked
-in place:
-
-```powershell
-python tools/check_disc.py "..\Tokimeki Memorial Forever with You\Tokimeki Memorial - Forever with You (Japan) (Rev 4).cue"
+python tools/check_sources.py
+python tools/check_disc.py "source/japan-rev4/Tokimeki Memorial - Forever with You (Japan) (Rev 4).cue"
 ```
 
 ## Tests
@@ -45,7 +64,8 @@ python -m unittest discover -s tools -p "test_*.py"
 | `AGENTS.md` | Rules for working in this repo |
 | `data/discs.json` | Public dump identities |
 | `tools/check_disc.py` | Identify a player-supplied dump |
+| `tools/check_sources.py` | Identify every dump kept in `source/` |
 | `docs/` | Disc notes and architecture |
 | `translations/` | Community dictionaries |
 | `runtime/` | Native program, once it exists |
-| `disc/` | Local dumps, never committed |
+| `source/` | Local dumps, never committed |

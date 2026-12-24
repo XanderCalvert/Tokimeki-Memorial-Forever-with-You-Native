@@ -1,6 +1,6 @@
 # Player-supplied game data. Never commit dumps, extracted assets, or saves.
-disc/*
-!disc/.gitkeep
+source/**
+!source/README.md
 *.bin
 *.cue
 *.chd

@@ -33,6 +33,9 @@ public record is in hand. No Rev 3 dump is known.
 
 ## Local layout
 
-Keep dumps in `disc/` or pass an external path. The checker reads the
-files and prints the matching identity. It writes nothing back to the
-dump.
+Keep dumps in `source/<disc-id>/`. Each folder holds that release's `.cue`
+and two `.bin` tracks. Optional zip archives go in `source/archives/`.
+Git ignores everything under `source/` except `source/README.md`.
+
+`python tools/check_sources.py` identifies every dump folder. The checker
+reads the files and writes nothing back to the dump.
