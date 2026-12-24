@@ -10,7 +10,7 @@ logic and lifts the PlayStation text limits so community translation
 dictionaries can be swapped in.
 
 Read `MANIFEST.md` before changing goals, disc support, or the translation
-model.
+model. Follow `plan.md` for the current phase, goal, and todos.
 
 ## Legal
 

@@ -12,8 +12,9 @@ the game.
 This repository stores tools, hashes, and project rules. It does not ship
 disc images, extracted files, BIOS files, or Japanese script dumps.
 
-Read [MANIFEST.md](MANIFEST.md) for the goals and [AGENTS.md](AGENTS.md)
-for the working rules.
+Read [MANIFEST.md](MANIFEST.md) for the goals, [plan.md](plan.md) for the
+living phases through a full player-facing PC build, and
+[AGENTS.md](AGENTS.md) for the working rules.
 
 ## Why this exists
 
@@ -61,6 +62,7 @@ python -m unittest discover -s tools -p "test_*.py"
 | Path | Purpose |
 |---|---|
 | `MANIFEST.md` | Goals and first proof |
+| `plan.md` | Phases, goals, and todos |
 | `AGENTS.md` | Rules for working in this repo |
 | `data/discs.json` | Public dump identities |
 | `tools/check_disc.py` | Identify a player-supplied dump |
