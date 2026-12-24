@@ -1,0 +1,38 @@
+# Known dumps
+
+Identities below come from public dump records and from the Rev 4 dump
+already used by the sibling research project. Hashes identify a disc. They
+are not a source of game data.
+
+Track 1 is MODE2/2352. Track 2 is CD-DA and is the same audio dump on the
+1995 original pressings listed here.
+
+| ID | Release | Serial | Header | Track 1 size | Track 1 SHA-1 |
+|---|---|---|---|---:|---|
+| `japan-rev1` | Japan, Rev 1 | SLPS-00065 | SLPS00065VER110 | 702104928 | `7b2f72d1319db27d0700070aa0bffe886b5ef7a4` |
+| `japan-rev2` | Japan, Rev 2 | SLPS-00065 | SLPS00065VER125 | 702104928 | `f877c53d420d571694e38d4af4e9f4ea3e5f8b7e` |
+| `japan-rev4` | Japan, Rev 4 | SLPS-00065 | SLPS00065VER143 | 702104928 | `0ec8e3b093291ac7ce3af2bb62beda5228f09435` |
+| `japan-best` | PlayStation the Best | SLPM-86053 | SLPM-86053 | 702072000 | `00b595095e26108d0e07d76492a11aaf3f71ccf1` |
+
+Shared Track 2 SHA-1 for those four dumps:
+`6cdd8500168ab4ecb18b78ef7589586d26bc4501` (45,151,344 bytes).
+
+## Support order
+
+1. Detect every dump in `data/discs.json`.
+2. Fully support Rev 4 first. Later original pressings hide the ISO
+   filesystem and keep files at the same sectors, so Rev 4 mapping cannot
+   rely on a normal directory walk alone.
+3. Use Rev 1 as the decompilation reference where that public work applies.
+4. Add Rev 2, then PlayStation the Best. Best is a later rebuild: some
+   files move, and the executable is `SLPM_86.053`.
+
+Genteiban (`SLPS-00064`) and PSone Books (`SLPM-87300`) are known releases.
+Their identities will be added when a player-supplied dump or a verified
+public record is in hand. No Rev 3 dump is known.
+
+## Local layout
+
+Keep dumps in `disc/` or pass an external path. The checker reads the
+files and prints the matching identity. It writes nothing back to the
+dump.

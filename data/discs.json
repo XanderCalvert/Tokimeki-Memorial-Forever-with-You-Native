@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "notes": "Public dump identities only. No game data.",
+  "shared_track2": {
+    "size": 45151344,
+    "sha1": "6cdd8500168ab4ecb18b78ef7589586d26bc4501"
+  },
+  "discs": [
+    {
+      "id": "japan-rev1",
+      "title": "Tokimeki Memorial - Forever with You (Japan) (Rev 1)",
+      "serial": "SLPS-00065",
+      "header": "SLPS00065VER110",
+      "support": "detect",
+      "track1": {
+        "size": 702104928,
+        "sha1": "7b2f72d1319db27d0700070aa0bffe886b5ef7a4"
+      }
+    },
+    {
+      "id": "japan-rev2",
+      "title": "Tokimeki Memorial - Forever with You (Japan) (Rev 2)",
+      "serial": "SLPS-00065",
+      "header": "SLPS00065VER125",
+      "support": "detect",
+      "track1": {
+        "size": 702104928,
+        "sha1": "f877c53d420d571694e38d4af4e9f4ea3e5f8b7e"
+      }
+    },
+    {
+      "id": "japan-rev4",
+      "title": "Tokimeki Memorial - Forever with You (Japan) (Rev 4)",
+      "serial": "SLPS-00065",
+      "header": "SLPS00065VER143",
+      "support": "primary",
+      "track1": {
+        "size": 702104928,
+        "sha1": "0ec8e3b093291ac7ce3af2bb62beda5228f09435"
+      }
+    },
+    {
+      "id": "japan-best",
+      "title": "Tokimeki Memorial - Forever with You (Japan) (PlayStation the Best)",
+      "serial": "SLPM-86053",
+      "header": "SLPM-86053",
+      "support": "detect",
+      "track1": {
+        "size": 702072000,
+        "sha1": "00b595095e26108d0e07d76492a11aaf3f71ccf1"
+      }
+    }
+  ]
+}

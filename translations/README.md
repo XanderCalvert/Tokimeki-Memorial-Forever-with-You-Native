@@ -1,0 +1,16 @@
+# Translation dictionaries
+
+Each language is a folder of unit files, for example `en-GB/`.
+
+A dictionary entry is keyed by the research catalogue unit ID. Text
+segments hold the translation. Control segments stay locked, matching the
+sibling project's `translations/en-GB` schema.
+
+Rules for a pack:
+
+- Japanese from the dump is the fallback.
+- A translation may be longer than the original.
+- Keep name codes, speaker labels, and choice structure.
+- Do not put game dumps or extracted Japanese banks in this folder.
+
+English is first. Later languages reuse the same unit IDs.
