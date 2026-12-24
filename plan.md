@@ -35,7 +35,7 @@ images, extracted files, BIOS files, or Japanese script dumps.
 | 6 | Boot and first scene | Done |
 | 7 | Graphics and portraits | Done |
 | 8 | Audio and movies | Done |
-| 9 | Calendar, stats, and hub | Waiting on Phase 6 |
+| 9 | Calendar, stats, and hub | Done |
 | 10 | Events and conversations | Waiting on Phase 9 |
 | 11 | Minigames | Waiting on Phase 9 |
 | 12 | Saves and name entry | Waiting on Phase 6 |
@@ -293,19 +293,34 @@ unchanged. The first-encounter voice clip ID is not Confirmed.
 
 ## Phase 9 — Calendar, stats, and hub
 
-**Status:** Waiting on Phase 6
+**Status:** Done
 
 **Goal:** Run the original dating-sim loop: dates, stats, and the daily
 hub.
 
-- [ ] Keep the original calendar
-- [ ] Keep stats and their original effects
-- [ ] Run the hub and daily command flow
-- [ ] Keep original branches and checks
-- [ ] Show hub text through the dictionary layer
+Confirmed on the local Rev 4 dump: new-game init writes 95-04-04,
+weekday 1, and the start stats 100/40/40/40/40/32/60/5/0. Day advance
+uses 31/30-day months and a 1996 leap February. Daily commands read
+9-byte rows at `0x800B67B0`. Displayed stats are the high half of a
+32-bit value. Hub prompts and stat labels come from `PSX.EXE`.
+
+- [x] Keep the original calendar
+- [x] Keep stats and their original effects
+- [x] Run the hub and daily command flow
+- [x] Keep original branches and checks
+- [x] Show hub text through the dictionary layer
 
 **Done when:** a player can start a Rev 4 game, advance days, and see
 stats change as the original game does.
+
+**Proof of completion:** `runtime/host.py --hub` starts Rev 4 on
+95-04-04 with the dump start stats. `--command rest` advances to
+95-04-05 and applies the dump rest row, so condition rises and trivia,
+looks, and guts fall. Hub prompts and stat labels use the dictionary,
+with Japanese fallback. The dump stays unchanged. Saturday holiday
+hub, the Monday date-plate glyph, starting club index, and birthday
+biorhythm are not Confirmed. April 4–12 scripted scenes stay in
+Phase 10.
 
 ## Phase 10 — Events and conversations
 

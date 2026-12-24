@@ -67,6 +67,17 @@ sheets plus the day bedroom still `BS/X_02_07.BS`. Palettes come from
 `PSX.EXE`. Night lighting for the hub bedroom is not Confirmed. Exact
 MIPS placement is not Confirmed. The dump stays unchanged.
 
+Confirmed on the local Rev 4 dump: `--hub` starts on 95-04-04 with
+weekday 1 and the dump start stats. Day advance follows the original
+month lengths, including February 1996. Daily commands read dump
+9-byte rows and keep 32-bit stat values. Displayed stats are the high
+halfword. Hub prompts and stat labels use the same dictionary ID shape
+as other overlay strings. Missing entries fall back to Japanese. The
+Monday date-plate glyph was not found on the EXAMINE weekday row.
+Starting club index and birthday biorhythm are not Confirmed.
+Saturday holiday hub is Highly likely from the date-plate weekday
+colours.
+
 Confirmed on the local Rev 4 dump: Track 2 is CD-DA. XA voice files in
 `/CDROM/XA_G/` are Form 2. VAB banks use `pBAV`, and SEQ files use a
 Konami prefix plus `pQES`. STR movies keep MDEC video and XA audio.
