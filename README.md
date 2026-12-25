@@ -28,15 +28,17 @@ from the dump is the fallback when a unit has no translation.
 
 ## Current state
 
-The repo can identify a dump, read one named file from Rev 4, and resolve
-one dialogue unit by ID with Japanese fallback. The runtime itself is not
-here yet. See [plan.md](plan.md) for the phases.
+The repo can identify a dump, read one named file from Rev 4, resolve one
+dialogue unit by ID, and replace that unit from a longer English
+dictionary entry. The runtime itself is not here yet. See
+[plan.md](plan.md) for the phases.
 
 - known dump identities in [`data/discs.json`](data/discs.json)
 - a checker that identifies dumps kept in `source/`
 - a reader that opens a dump and prints one named file
 - a lookup that resolves one dialogue unit by ID
-- empty folders for the runtime and the English dictionary
+- one English proof entry in `translations/en-GB/`
+- an empty folder for the runtime
 
 The first fully supported dump is Japan Rev 4 (`SLPS-00065`, `VER143`).
 Other known dumps are detected first.

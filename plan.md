@@ -29,8 +29,8 @@ images, extracted files, BIOS files, or Japanese script dumps.
 | 0 | Foundations | Done |
 | 1 | Rev 4 disc access | Done |
 | 2 | Dialogue unit lookup | Done |
-| 3 | Dictionary replacement | Next |
-| 4 | Native host | Waiting on Phase 3 |
+| 3 | Dictionary replacement | Done |
+| 4 | Native host | Next |
 | 5 | Script and renderer | Waiting on Phase 4 |
 | 6 | Boot and first scene | Waiting on Phase 5 |
 | 7 | Graphics and portraits | Waiting on Phase 6 |
@@ -127,7 +127,7 @@ The `0x71` control stays locked, and the dump is unchanged.
 
 ## Phase 3 — Dictionary replacement
 
-**Status:** Next
+**Status:** Done
 
 **Goal:** Replace that unit from an English dictionary entry that is
 longer than the original, keep the next branch correct, and leave the
@@ -135,21 +135,26 @@ dump unchanged.
 
 This completes the manifest first proof.
 
-- [ ] Define the `translations/en-GB/` unit schema
-- [ ] Add one English entry for the Phase 2 unit
-- [ ] Allow the English text to be longer than the Japanese
-- [ ] Keep name codes, speaker labels, and choice structure
-- [ ] Keep the following branch correct
-- [ ] Use Japanese when the English entry is missing
-- [ ] Leave the dump unchanged
-- [ ] Add a test for replacement, fallback, and unchanged dump
+- [x] Define the `translations/en-GB/` unit schema
+- [x] Add one English entry for the Phase 2 unit
+- [x] Allow the English text to be longer than the Japanese
+- [x] Keep name codes, speaker labels, and choice structure
+- [x] Keep the following branch correct
+- [x] Use Japanese when the English entry is missing
+- [x] Leave the dump unchanged
+- [x] Add a test for replacement, fallback, and unchanged dump
 
 **Done when:** the same unit can show longer English from the dictionary,
 the next branch still holds, and the dump is untouched.
 
+**Proof of completion:** Unit `f15b7969b38797d9` now resolves to a longer
+English dictionary entry. The `0x71` choice control stays locked, the
+following unit `a8b506ab5b619a68` is unchanged, missing entries still
+fall back to Japanese, and the dump is untouched.
+
 ## Phase 4 — Native host
 
-**Status:** Waiting on Phase 3
+**Status:** Next
 
 **Goal:** Open a PC program that loads a player-supplied dump and the
 active dictionary.
