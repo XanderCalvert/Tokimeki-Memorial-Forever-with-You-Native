@@ -29,17 +29,19 @@ from the dump is the fallback when a unit has no translation.
 ## Current state
 
 The native host can open a local Rev 4 dump, load the English
-dictionary, and play the first Shiori encounter. Longer English wraps
-and pages in a PC text box. Names, the speaker label, the locked choice,
-and both branches still work. Unknown dumps are refused. The dump stays
-unchanged. See [plan.md](plan.md) for the later phases.
+dictionary, boot the original executable path, and reach the title
+screen, name entry, and opening narration. It can also play the first
+Shiori encounter. Longer English wraps and pages in a PC text box.
+Unknown dumps are refused. The dump stays unchanged. See
+[plan.md](plan.md) for the later phases.
 
 - known dump identities in [`data/discs.json`](data/discs.json)
 - a checker that identifies dumps kept in `source/`
 - a reader that opens a dump and prints one named file
 - a lookup that resolves one dialogue unit by ID
-- English scene entries in `translations/en-GB/`
-- a host that plays a translated scene from a player-supplied dump
+- English scene and boot entries in `translations/en-GB/`
+- a host that boots Rev 4 and plays a translated scene from a
+  player-supplied dump
 
 The first fully supported dump is Japan Rev 4 (`SLPS-00065`, `VER143`).
 Other known dumps are detected first.
@@ -66,13 +68,17 @@ python tools/lookup_unit.py "source/japan-rev4/Tokimeki Memorial - Forever with 
 ```powershell
 python runtime/host.py --dump "source/japan-rev4/Tokimeki Memorial - Forever with You (Japan) (Rev 4).cue"
 python runtime/host.py --dump "source/japan-rev4/Tokimeki Memorial - Forever with You (Japan) (Rev 4).cue" --scene --given-name Alex
+python runtime/host.py --dump "source/japan-rev4/Tokimeki Memorial - Forever with You (Japan) (Rev 4).cue" --boot
 ```
 
 The first command still shows the Phase 3 proof unit. `--scene` plays
-the first Shiori encounter from `translations/en-GB/`. Pass `--dict` to
+the first Shiori encounter from `translations/en-GB/`. `--boot` loads
+`PSX.EXE` from the dump and reaches the title screen. Game start then
+asks for a name and plays the opening narration. Pass `--dict` to
 choose another language pack folder. Pass `--headless` to print without
 opening a window. Pass `--choice 0` or `--choice 1` with `--headless` to
-print one branch.
+print one branch. Pass `--boot --start --surname Alex --given-name Smith`
+with `--headless` to print the opening path.
 
 ## Tests
 
@@ -96,4 +102,5 @@ python -m unittest discover -s tools -p "test_*.py"
 | `docs/` | Disc notes and architecture |
 | `translations/` | Community dictionaries |
 | `runtime/host.py` | Native host for a player-supplied dump |
+| `runtime/boot.py` | Rev 4 boot, title, name entry, and opening |
 | `source/` | Local dumps, never committed |

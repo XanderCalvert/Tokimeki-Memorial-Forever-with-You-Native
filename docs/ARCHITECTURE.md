@@ -48,6 +48,19 @@ box, and pages when the box is full. PlayStation line width, pair fonts,
 and bank packing are not part of this path. Script waits stay: the
 player advances a page, then the next unit.
 
+Boot strings that are not SERIFU units use the same 16-hex ID shape,
+hashed from dump path, offset, and raw bytes. Confirmed on the local
+Rev 4 dump: `runtime/host.py --boot` reads `SYSTEM.CNF`, loads
+`PSX.EXE`, maps the payload at the header `t_addr`, and reaches the
+title screen. Game start follows the original path into name-entry
+prompts and the opening narration in `NAME_ENT.EXN`. The opening `0x50`
+inserts the full name. Missing dictionary entries fall back to Japanese.
+
+Title menu wording was not found as dump text. The host shows Game start
+and Options as PC labels for that screen. Opening movie files are
+present on the dump; playback is later. Original MIPS is not executed
+yet.
+
 ## First proof
 
 Open Rev 4, resolve one unit, show Japanese, then show a longer English
