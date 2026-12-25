@@ -35,6 +35,9 @@ local Rev 4 dump: unit `f15b7969b38797d9` can be replaced from a longer
 English dictionary entry while the `0x71` control and the following unit
 stay in place.
 
+The native host identifies the dump, loads a dictionary folder, and
+shows that proof unit in a PC window. Unknown dumps are refused.
+
 The renderer draws UTF-8, wraps to the current box, and pages when the
 box is full. PlayStation line width, pair fonts, and bank packing are not
 part of this path.
@@ -42,4 +45,5 @@ part of this path.
 ## First proof
 
 Open Rev 4, resolve one unit, show Japanese, then show a longer English
-replacement and keep the following branch correct.
+replacement and keep the following branch correct. The host shows that
+replaced unit.

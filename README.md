@@ -28,24 +28,25 @@ from the dump is the fallback when a unit has no translation.
 
 ## Current state
 
-The repo can identify a dump, read one named file from Rev 4, resolve one
-dialogue unit by ID, and replace that unit from a longer English
-dictionary entry. The runtime itself is not here yet. See
-[plan.md](plan.md) for the phases.
+The native host can open a local Rev 4 dump, load the English proof
+dictionary, and show one dialogue unit in a PC window. Unknown dumps are
+refused. The dump stays unchanged. See [plan.md](plan.md) for the later
+phases.
 
 - known dump identities in [`data/discs.json`](data/discs.json)
 - a checker that identifies dumps kept in `source/`
 - a reader that opens a dump and prints one named file
 - a lookup that resolves one dialogue unit by ID
 - one English proof entry in `translations/en-GB/`
-- an empty folder for the runtime
+- a host that shows that proof unit from a player-supplied dump
 
 The first fully supported dump is Japan Rev 4 (`SLPS-00065`, `VER143`).
 Other known dumps are detected first.
 
 The first proof is: open a Rev 4 dump, resolve one dialogue unit by ID,
 show the Japanese fallback, then replace that unit from a longer English
-dictionary entry without changing the dump.
+dictionary entry without changing the dump. The host now shows that
+replaced unit.
 
 ## Check a dump
 
@@ -58,6 +59,16 @@ python tools/check_disc.py "source/japan-rev4/Tokimeki Memorial - Forever with Y
 python tools/read_disc_file.py "source/japan-rev4/Tokimeki Memorial - Forever with You (Japan) (Rev 4).cue" SYSTEM.CNF --text
 python tools/lookup_unit.py "source/japan-rev4/Tokimeki Memorial - Forever with You (Japan) (Rev 4).cue" f15b7969b38797d9
 ```
+
+## Run the host
+
+```powershell
+python runtime/host.py --dump "source/japan-rev4/Tokimeki Memorial - Forever with You (Japan) (Rev 4).cue"
+```
+
+The window shows the Phase 3 proof unit from `translations/en-GB/`. Pass
+`--dict` to choose another language pack folder. Pass `--headless` to
+print the same proof without opening a window.
 
 ## Tests
 
@@ -79,5 +90,5 @@ python -m unittest discover -s tools -p "test_*.py"
 | `tools/lookup_unit.py` | Resolve one dialogue unit by ID |
 | `docs/` | Disc notes and architecture |
 | `translations/` | Community dictionaries |
-| `runtime/` | Native program, once it exists |
+| `runtime/host.py` | Native host for a player-supplied dump |
 | `source/` | Local dumps, never committed |
