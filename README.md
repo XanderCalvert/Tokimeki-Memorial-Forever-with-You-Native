@@ -28,17 +28,18 @@ from the dump is the fallback when a unit has no translation.
 
 ## Current state
 
-The native host can open a local Rev 4 dump, load the English proof
-dictionary, and show one dialogue unit in a PC window. Unknown dumps are
-refused. The dump stays unchanged. See [plan.md](plan.md) for the later
-phases.
+The native host can open a local Rev 4 dump, load the English
+dictionary, and play the first Shiori encounter. Longer English wraps
+and pages in a PC text box. Names, the speaker label, the locked choice,
+and both branches still work. Unknown dumps are refused. The dump stays
+unchanged. See [plan.md](plan.md) for the later phases.
 
 - known dump identities in [`data/discs.json`](data/discs.json)
 - a checker that identifies dumps kept in `source/`
 - a reader that opens a dump and prints one named file
 - a lookup that resolves one dialogue unit by ID
-- one English proof entry in `translations/en-GB/`
-- a host that shows that proof unit from a player-supplied dump
+- English scene entries in `translations/en-GB/`
+- a host that plays a translated scene from a player-supplied dump
 
 The first fully supported dump is Japan Rev 4 (`SLPS-00065`, `VER143`).
 Other known dumps are detected first.
@@ -64,11 +65,14 @@ python tools/lookup_unit.py "source/japan-rev4/Tokimeki Memorial - Forever with 
 
 ```powershell
 python runtime/host.py --dump "source/japan-rev4/Tokimeki Memorial - Forever with You (Japan) (Rev 4).cue"
+python runtime/host.py --dump "source/japan-rev4/Tokimeki Memorial - Forever with You (Japan) (Rev 4).cue" --scene --given-name Alex
 ```
 
-The window shows the Phase 3 proof unit from `translations/en-GB/`. Pass
-`--dict` to choose another language pack folder. Pass `--headless` to
-print the same proof without opening a window.
+The first command still shows the Phase 3 proof unit. `--scene` plays
+the first Shiori encounter from `translations/en-GB/`. Pass `--dict` to
+choose another language pack folder. Pass `--headless` to print without
+opening a window. Pass `--choice 0` or `--choice 1` with `--headless` to
+print one branch.
 
 ## Tests
 
@@ -84,6 +88,7 @@ python -m unittest discover -s tools -p "test_*.py"
 | `plan.md` | Phases, goals, and todos |
 | `AGENTS.md` | Rules for working in this repo |
 | `data/discs.json` | Public dump identities |
+| `data/scenes/` | Scene unit IDs for the native host |
 | `tools/check_disc.py` | Identify a player-supplied dump |
 | `tools/check_sources.py` | Identify every dump kept in `source/` |
 | `tools/read_disc_file.py` | Read one named file from a dump |

@@ -16,6 +16,8 @@ import disc
 SJIS_LEAD = lambda b: (0x81 <= b <= 0x9F) or (0xE0 <= b <= 0xFC)
 SJIS_TRAIL = lambda b: (0x40 <= b <= 0x7E) or (0x80 <= b <= 0xFC)
 SERIFU_PREFIX = "/CDROM/SERIFU/"
+RAM_POINTER_MIN = 0x80000000
+RAM_POINTER_MAX = 0x801FFFFF
 
 
 class ScriptError(Exception):
@@ -200,6 +202,23 @@ def find_unit(units: list[Unit], wanted_id: str) -> Unit:
     if len(matches) > 1:
         raise ScriptError(f"unit id is not unique: {wanted_id}")
     return matches[0]
+
+
+def leading_pointer_bytes(raw: bytes) -> int:
+    """Skip leading PS1 RAM pointers that share a unit with the spoken text.
+
+    Confirmed on the local Rev 4 dump: some GEKO units begin with 4-byte
+    little-endian pointers in 0x80000000-0x801FFFFF, then the player-facing
+    line. Those bytes stay in the unit ID. They are not dialogue.
+    """
+    offset = 0
+    while offset + 4 <= len(raw):
+        value = int.from_bytes(raw[offset : offset + 4], "little")
+        if RAM_POINTER_MIN <= value <= RAM_POINTER_MAX:
+            offset += 4
+        else:
+            break
+    return offset
 
 
 def next_unit(units: list[Unit], unit: Unit) -> Unit | None:

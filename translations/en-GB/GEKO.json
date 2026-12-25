@@ -23,5 +23,184 @@
     "translator_notes": "Phase 3 proof entry. The English is longer than the Japanese dump text.",
     "reviewer_notes": "",
     "runtime_evidence": []
+  },
+  "23cb6b2d1c0c6652": {
+    "id": "23cb6b2d1c0c6652",
+    "source_unit_sha256": "ad56bd6c7ce48f7df3b565ee189025d06951f2b96deccd7ee56ff4aaa1b37452",
+    "status": "translated",
+    "segments": [
+      { "type": "control_ref", "source_segment": 0 },
+      { "type": "suspect_ref", "source_segment": 1 },
+      { "type": "control_ref", "source_segment": 2 },
+      { "type": "suspect_ref", "source_segment": 3 },
+      { "type": "control_ref", "source_segment": 4 },
+      {
+        "type": "text",
+        "source_segment": 5,
+        "english": "Ah, there is Shiori. I can see her from here."
+      }
+    ],
+    "translator_notes": "Phase 5 scene entry. Leading pointer bytes stay locked."
+  },
+  "67cb7e22f18ce2c4": {
+    "id": "67cb7e22f18ce2c4",
+    "source_unit_sha256": "eeb7e137ef714a8e0094b622021f831a0b48d012b3049c303824459a113e079e",
+    "status": "translated",
+    "segments": [
+      {
+        "type": "text",
+        "source_segment": 0,
+        "english": "Hey, Shiori! Wait a moment, will you?"
+      }
+    ],
+    "translator_notes": "Phase 5 scene entry."
+  },
+  "dc8f4627f19c006f": {
+    "id": "dc8f4627f19c006f",
+    "source_unit_sha256": "e062bf6043b638b71a297e28b35e0d8401449a11c32d796ea4ed6a9d2133e4bc",
+    "status": "translated",
+    "segments": [
+      { "type": "control_ref", "source_segment": 0 },
+      { "type": "suspect_ref", "source_segment": 1 },
+      { "type": "control_ref", "source_segment": 2 },
+      { "type": "suspect_ref", "source_segment": 3 },
+      { "type": "control_ref", "source_segment": 4 },
+      {
+        "type": "text",
+        "source_segment": 5,
+        "english": "Ah, it is you, "
+      },
+      { "type": "control_ref", "source_segment": 6 },
+      {
+        "type": "text",
+        "source_segment": 7,
+        "english": ". I was hoping I would see you."
+      }
+    ],
+    "translator_notes": "Phase 5 scene entry. The 0x50 name opcode stays locked."
+  },
+  "e180f641b3055ed9": {
+    "id": "e180f641b3055ed9",
+    "source_unit_sha256": "6bea020f1c081b8c49c222732e00e8ebcea307a2180d6b4e0a1455ab9ceedb2d",
+    "status": "translated",
+    "segments": [
+      {
+        "type": "text",
+        "source_segment": 0,
+        "english": "Are you already heading home for the day?"
+      }
+    ],
+    "translator_notes": "Phase 5 scene entry."
+  },
+  "a8b506ab5b619a68": {
+    "id": "a8b506ab5b619a68",
+    "source_unit_sha256": "10fb19ae63ab7fddc9e0c21c14a42016d905920d6f0bdc687b4fc5c0ae8f09fe",
+    "status": "translated",
+    "segments": [
+      { "type": "text", "source_segment": 0, "english": "" },
+      { "type": "control_ref", "source_segment": 1 },
+      { "type": "text", "source_segment": 2, "english": "" },
+      { "type": "control_ref", "source_segment": 3 },
+      { "type": "text", "source_segment": 4, "english": "" },
+      { "type": "control_ref", "source_segment": 5 },
+      {
+        "type": "text",
+        "source_segment": 6,
+        "english": "If we walk home together after school today,"
+      },
+      { "type": "control_ref", "source_segment": 7 },
+      {
+        "type": "text",
+        "source_segment": 8,
+        "english": "the others might start gossiping about the two of us,"
+      },
+      { "type": "control_ref", "source_segment": 9 },
+      {
+        "type": "text",
+        "source_segment": 10,
+        "english": "and I would find that really embarrassing, so maybe we should wait."
+      }
+    ],
+    "translator_notes": "Phase 5 upper branch. Script 0x20 breaks stay locked. Pointer text segments stay empty."
+  },
+  "d89df4fe6cd34a7c": {
+    "id": "d89df4fe6cd34a7c",
+    "source_unit_sha256": "a54aad15f93aa184fcbec5b4fe53cf888e72a9035f563119534f78162fdf132f",
+    "status": "translated",
+    "segments": [
+      {
+        "type": "text",
+        "source_segment": 0,
+        "english": "Y-yes, you are probably right about that."
+      },
+      { "type": "control_ref", "source_segment": 1 },
+      {
+        "type": "text",
+        "source_segment": 2,
+        "english": "I will go on ahead, then. See you tomorrow."
+      }
+    ],
+    "translator_notes": "Phase 5 upper branch."
+  },
+  "f90948fe3f62a2e1": {
+    "id": "f90948fe3f62a2e1",
+    "source_unit_sha256": "c565a750d9ece849704e9644872c0985c16ecbe7f28c6be75723155e77c358bd",
+    "status": "translated",
+    "segments": [
+      {
+        "type": "text",
+        "source_segment": 0,
+        "english": "I am sorry I asked so suddenly."
+      },
+      { "type": "control_ref", "source_segment": 1 },
+      {
+        "type": "text",
+        "source_segment": 2,
+        "english": "Goodbye for now. Take care on the way home."
+      }
+    ],
+    "translator_notes": "Phase 5 upper branch."
+  },
+  "4e6527a59849b847": {
+    "id": "4e6527a59849b847",
+    "source_unit_sha256": "5a102a45d92d95a1a2c0b397e80c22a3d9598646b3ad023a7908b64378a591b9",
+    "status": "translated",
+    "segments": [
+      { "type": "control_ref", "source_segment": 0 },
+      { "type": "suspect_ref", "source_segment": 1 },
+      { "type": "control_ref", "source_segment": 2 },
+      { "type": "suspect_ref", "source_segment": 3 },
+      { "type": "control_ref", "source_segment": 4 },
+      { "type": "suspect_ref", "source_segment": 5 },
+      { "type": "control_ref", "source_segment": 6 },
+      {
+        "type": "text",
+        "source_segment": 7,
+        "english": "Well, there is nothing more I can do about it."
+      },
+      { "type": "control_ref", "source_segment": 8 },
+      {
+        "type": "text",
+        "source_segment": 9,
+        "english": "I suppose I will just walk home alone today."
+      }
+    ],
+    "translator_notes": "Phase 5 upper branch closing line."
+  },
+  "ff6acd0fd9bb6059": {
+    "id": "ff6acd0fd9bb6059",
+    "source_unit_sha256": "ccbbe2c4f1ff18e02a67f4407c4e5356ddf4abd748f8b2b6cb057288496ba2ea",
+    "status": "translated",
+    "segments": [
+      { "type": "control_ref", "source_segment": 0 },
+      { "type": "suspect_ref", "source_segment": 1 },
+      { "type": "control_ref", "source_segment": 2 },
+      {
+        "type": "text",
+        "source_segment": 3,
+        "english": "Goodbye, then. I will see you again tomorrow."
+      }
+    ],
+    "translator_notes": "Phase 5 lower branch. Leading 0x50 is a pointer byte, not a name insert."
   }
 }
