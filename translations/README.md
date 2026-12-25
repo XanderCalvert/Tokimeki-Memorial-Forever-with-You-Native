@@ -28,6 +28,8 @@ Only `english` in `text` segments is editable. `control_ref` and
 
 `python tools/lookup_unit.py` resolves a unit from the dump. If this
 folder has no entry for that ID, the Japanese dump text is used.
+`runtime/host.py` loads `en-GB/` by default. Pass `--dict` to point the
+host at another language pack folder.
 
 Rules for a pack:
 

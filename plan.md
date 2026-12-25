@@ -30,8 +30,8 @@ images, extracted files, BIOS files, or Japanese script dumps.
 | 1 | Rev 4 disc access | Done |
 | 2 | Dialogue unit lookup | Done |
 | 3 | Dictionary replacement | Done |
-| 4 | Native host | Next |
-| 5 | Script and renderer | Waiting on Phase 4 |
+| 4 | Native host | Done |
+| 5 | Script and renderer | Next |
 | 6 | Boot and first scene | Waiting on Phase 5 |
 | 7 | Graphics and portraits | Waiting on Phase 6 |
 | 8 | Audio and movies | Waiting on Phase 6 |
@@ -154,25 +154,30 @@ fall back to Japanese, and the dump is untouched.
 
 ## Phase 4 — Native host
 
-**Status:** Next
+**Status:** Done
 
 **Goal:** Open a PC program that loads a player-supplied dump and the
 active dictionary.
 
-- [ ] Create the `runtime/` program skeleton
-- [ ] Accept a dump path and a language pack path
-- [ ] Identify the dump before loading game data
-- [ ] Refuse unknown dumps with a clear error
-- [ ] Keep extracted or cached files out of git
-- [ ] Show the Phase 3 unit in a simple PC window
-- [ ] Document how to run the host against a local dump
+- [x] Create the `runtime/` program skeleton
+- [x] Accept a dump path and a language pack path
+- [x] Identify the dump before loading game data
+- [x] Refuse unknown dumps with a clear error
+- [x] Keep extracted or cached files out of git
+- [x] Show the Phase 3 unit in a simple PC window
+- [x] Document how to run the host against a local dump
 
 **Done when:** the native program can open Rev 4, load a dictionary, and
 show the proof unit.
 
+**Proof of completion:** `runtime/host.py` identifies the local Rev 4
+dump, loads `translations/en-GB/`, and shows proof unit
+`f15b7969b38797d9` in a PC window. Unknown dumps are refused, and the
+dump stays unchanged.
+
 ## Phase 5 — Script and renderer
 
-**Status:** Waiting on Phase 4
+**Status:** Next
 
 **Goal:** Draw dictionary text on PC without PlayStation line, bank, or
 font limits.
