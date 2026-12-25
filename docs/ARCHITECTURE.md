@@ -21,6 +21,8 @@ endings. PC code replaces hardware, not the dating-sim rules.
 
 Each dialogue unit keeps a stable ID. The sibling research catalogue
 already uses a 16-hex ID derived from source path, offset, and raw bytes.
+Confirmed on the local Rev 4 dump: `tools/lookup_unit.py` rebuilds those
+IDs from the dump and can resolve unit `f15b7969b38797d9`.
 
 A unit is split into text and locked control segments. Translators edit
 text. Control segments stay in place.
