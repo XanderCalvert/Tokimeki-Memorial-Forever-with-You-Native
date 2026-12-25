@@ -123,6 +123,56 @@ class LookupUnitTests(unittest.TestCase):
         self.assertEqual(resolved["text"], "あいうえ")
         self.assertEqual(sha1_file(self.track1), before)
 
+    def test_longer_english_keeps_control(self) -> None:
+        english = {
+            self.unit.id: {
+                "id": self.unit.id,
+                "source_unit_sha256": serifu.sha256_hex(self.unit.raw),
+                "segments": [
+                    {
+                        "type": "text",
+                        "source_segment": 0,
+                        "english": "Shall we walk home together?",
+                    },
+                    {"type": "control_ref", "source_segment": 1},
+                    {
+                        "type": "text",
+                        "source_segment": 2,
+                        "english": "Yes, I will go on ahead.",
+                    },
+                ],
+            }
+        }
+        resolved = serifu.resolve_unit(self.unit, english)
+        self.assertFalse(resolved["fallback"])
+        self.assertTrue(resolved["longer_than_japanese"])
+        self.assertEqual(
+            resolved["text"],
+            "Shall we walk home together?Yes, I will go on ahead.",
+        )
+        self.assertEqual(
+            resolved["template"],
+            "Shall we walk home together?[CTRL_71]Yes, I will go on ahead.",
+        )
+
+    def test_locked_segment_edit_is_rejected(self) -> None:
+        bad = {
+            self.unit.id: {
+                "id": self.unit.id,
+                "segments": [
+                    {"type": "text", "source_segment": 0, "english": "Hello"},
+                    {
+                        "type": "control_ref",
+                        "source_segment": 1,
+                        "english": "nope",
+                    },
+                    {"type": "text", "source_segment": 2, "english": "Bye"},
+                ],
+            }
+        }
+        with self.assertRaises(serifu.ScriptError):
+            serifu.resolve_unit(self.unit, bad)
+
     def test_empty_dictionary_entry_falls_back(self) -> None:
         resolved = serifu.resolve_unit(
             self.unit,
@@ -167,10 +217,43 @@ class LookupUnitTests(unittest.TestCase):
         self.assertTrue(controls)
         self.assertTrue(all(segment.type != "text" for segment in controls))
         self.assertIn("71", [segment.hex for segment in controls])
-        resolved = serifu.resolve_unit(unit, serifu.load_dictionary(ROOT / "translations" / "en-GB"))
+        resolved = serifu.resolve_unit(unit, {})
         self.assertTrue(resolved["fallback"])
         self.assertEqual(resolved["text"], unit.japanese)
-        self.assertEqual(lookup_unit.main([str(REV4_CUE), PROOF_UNIT_ID]), 0)
+        self.assertEqual(
+            lookup_unit.main([str(REV4_CUE), PROOF_UNIT_ID, "--dict", str(self.root)]),
+            0,
+        )
+        self.assertEqual(sha1_file(track1), before)
+
+    @unittest.skipUnless(REV4_CUE.exists(), "local Rev 4 dump is not present")
+    def test_rev4_english_replacement(self) -> None:
+        track1 = REV4_CUE.with_name(
+            "Tokimeki Memorial - Forever with You (Japan) (Rev 4) (Track 1).bin"
+        )
+        before = sha1_file(track1)
+        with disc.DiscImage.open(REV4_CUE) as image:
+            units = serifu.load_units(image)
+            unit = serifu.find_unit(units, PROOF_UNIT_ID)
+            following = serifu.next_unit(units, unit)
+        dictionary = serifu.load_dictionary(ROOT / "translations" / "en-GB")
+        resolved = serifu.resolve_unit(unit, dictionary, following)
+        self.assertFalse(resolved["fallback"])
+        self.assertEqual(resolved["language"], "en")
+        self.assertTrue(resolved["longer_than_japanese"])
+        self.assertGreater(len(resolved["text"]), len(unit.japanese))
+        self.assertIn("[CTRL_71]", resolved["template"])
+        self.assertEqual(
+            [segment["hex"] for segment in resolved["segments"] if segment["locked"]],
+            ["71"],
+        )
+        self.assertIsNotNone(following)
+        self.assertEqual(resolved["next_id"], following.id)
+        self.assertEqual(following.id, "a8b506ab5b619a68")
+        self.assertEqual(
+            lookup_unit.main([str(REV4_CUE), PROOF_UNIT_ID]),
+            0,
+        )
         self.assertEqual(sha1_file(track1), before)
 
 
