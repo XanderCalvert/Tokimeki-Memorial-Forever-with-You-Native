@@ -22,9 +22,10 @@ Shared Track 2 SHA-1 for those four dumps:
 1. Detect every dump in `data/discs.json`.
 2. Fully support Rev 4 first. Confirmed on the local Rev 4 dump: Track 1
    still has an ISO9660 primary volume descriptor, and `SYSTEM.CNF` is at
-   LBA 23. A strict directory walk desyncs on non-conformant records, so
-   the reader resyncs. Earlier notes that later pressings hide the
-   filesystem are not supported by this dump.
+   LBA 23. `SYSTEM.CNF` boots `PSX.EXE` at LBA 24. A strict directory
+   walk desyncs on non-conformant records, so the reader resyncs. Earlier
+   notes that later pressings hide the filesystem are not supported by
+   this dump.
 3. Use Rev 1 as the decompilation reference where that public work applies.
 4. Add Rev 2, then PlayStation the Best. Best is a later rebuild: some
    files move, and the executable is `SLPM_86.053`.
