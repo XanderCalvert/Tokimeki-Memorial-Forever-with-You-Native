@@ -1,7 +1,7 @@
 """Resolve one dialogue unit by ID from a player-supplied dump.
 
-Prints the Japanese fallback when the dictionary has no entry. Writes
-nothing to the dump.
+Prints a dictionary replacement when an entry exists, otherwise the
+Japanese fallback. Writes nothing to the dump.
 """
 from __future__ import annotations
 
@@ -47,8 +47,12 @@ def main(argv: list[str] | None = None) -> int:
         hashed = check_disc.hash_tracks(tracks)
         matched = check_disc.match_disc(db, hashed)
         with disc.DiscImage.open(dump_path) as image:
-            unit = serifu.find_unit(serifu.load_units(image), args.unit_id)
-        resolved = serifu.resolve_unit(unit, serifu.load_dictionary(Path(args.dict)))
+            units = serifu.load_units(image)
+            unit = serifu.find_unit(units, args.unit_id)
+            following = serifu.next_unit(units, unit)
+        resolved = serifu.resolve_unit(
+            unit, serifu.load_dictionary(Path(args.dict)), following
+        )
         after = dump_sha1(dump_path)
     except (FileNotFoundError, ValueError, disc.DiscError, serifu.ScriptError) as exc:
         print(f"error: {exc}", file=sys.stderr)
@@ -64,6 +68,7 @@ def main(argv: list[str] | None = None) -> int:
     print(f"offset: {resolved['offset']}")
     print(f"language: {resolved['language']}")
     print(f"fallback: {'yes' if resolved['fallback'] else 'no'}")
+    print(f"longer_than_japanese: {'yes' if resolved['longer_than_japanese'] else 'no'}")
     print(f"text: {resolved['text']}")
     print(f"template: {resolved['template']}")
     print("segments:")
@@ -71,6 +76,10 @@ def main(argv: list[str] | None = None) -> int:
         locked = "locked" if segment["locked"] else "text"
         shown = segment["text"] if segment["type"] == "text" else segment["hex"]
         print(f"  {segment['type']} {locked} {shown}")
+    if resolved["next_id"] is None:
+        print("next: none")
+    else:
+        print(f"next: {resolved['next_id']} {resolved['next_offset']}")
     print(f"dump_unchanged: {'yes' if before == after else 'no'}")
     return 0 if before == after else 1
 
