@@ -36,6 +36,8 @@ Rules for a pack:
 - Japanese from the dump is the fallback.
 - A translation may be longer than the original.
 - Keep name codes, speaker labels, and choice structure.
+- Leave pointer-prefix text segments empty. The renderer skips those
+  bytes and draws the spoken line.
 - Do not put game dumps or extracted Japanese banks in this folder.
 
 English is first. Later languages reuse the same unit IDs.
