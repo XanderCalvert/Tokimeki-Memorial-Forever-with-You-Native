@@ -1,0 +1,25 @@
+{
+  "id": "shiori-first",
+  "title": "Shiori first encounter",
+  "speaker": "Shiori",
+  "source_file": "SERIFU/GEKO.BIN",
+  "opening": [
+    "23cb6b2d1c0c6652",
+    "67cb7e22f18ce2c4",
+    "dc8f4627f19c006f",
+    "e180f641b3055ed9",
+    "f15b7969b38797d9"
+  ],
+  "choice_unit": "f15b7969b38797d9",
+  "branches": {
+    "0": [
+      "a8b506ab5b619a68",
+      "d89df4fe6cd34a7c",
+      "f90948fe3f62a2e1",
+      "4e6527a59849b847"
+    ],
+    "1": [
+      "ff6acd0fd9bb6059"
+    ]
+  }
+}

@@ -36,11 +36,17 @@ English dictionary entry while the `0x71` control and the following unit
 stay in place.
 
 The native host identifies the dump, loads a dictionary folder, and
-shows that proof unit in a PC window. Unknown dumps are refused.
+plays a mapped scene by unit ID. Unknown dumps are refused.
 
-The renderer draws UTF-8, wraps to the current box, and pages when the
-box is full. PlayStation line width, pair fonts, and bank packing are not
-part of this path.
+Confirmed on the local Rev 4 dump: some GEKO units begin with PS1 RAM
+pointers, then the spoken line. The `0x50` opcode inserts the given
+name. A leading `0x50` that belongs to a pointer is not a name insert.
+The `0x71` byte still splits a choice. Speaker labels are engine text.
+
+The renderer draws UTF-8 with a Latin-capable font, wraps to the current
+box, and pages when the box is full. PlayStation line width, pair fonts,
+and bank packing are not part of this path. Script waits stay: the
+player advances a page, then the next unit.
 
 ## First proof
 
