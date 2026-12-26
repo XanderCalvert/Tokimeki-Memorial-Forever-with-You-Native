@@ -1,8 +1,8 @@
 """Native host for a player-supplied Tokimeki Memorial dump.
 
 Opens a known dump, loads a dictionary, and shows the proof unit, a
-translated scene, or the Rev 4 boot path. Use --headless to print
-without a window.
+translated scene, the first hub, or the Rev 4 boot path. Use
+--headless to print without a window.
 """
 from __future__ import annotations
 
@@ -19,15 +19,21 @@ from session import (
     PROOF_UNIT_ID,
     HostError,
     load_boot,
+    load_hub,
     load_proof,
     load_scene,
 )
 import boot as boot_mod
+import bs
+import bustup
 import disc
 import exe
+import gfx
+import nbn
 import scene as scene_mod
 import serifu
 import strings
+import tim
 
 
 def continue_boot(
@@ -96,10 +102,53 @@ def format_scene(session: dict) -> str:
             lines.extend(page)
         lines.append(f"pages: {len(unit['pages'])}")
         lines.append(f"controls: {','.join(unit['controls']) or '-'}")
+    graphics = session.get("graphics")
+    if graphics:
+        lines.extend(format_graphics(graphics))
     lines.append(
         f"dump_unchanged: {'yes' if session['dump_unchanged'] else 'no'}"
     )
     return "\n".join(lines)
+
+
+def format_graphics(graphics: dict) -> list[str]:
+    lines = [
+        f"gfx: {graphics['kind']} {graphics['width']}x{graphics['height']}",
+        f"gfx_date: {graphics['date']}",
+    ]
+    for key, path in graphics["sources"].items():
+        lines.append(f"gfx_source: {key}={path}")
+    if graphics.get("street"):
+        lines.append(f"gfx_street: {graphics['street']}")
+    if graphics.get("bust"):
+        lines.append(f"gfx_bust: {graphics['bust']}")
+    if graphics.get("room"):
+        lines.append(f"gfx_room: {graphics['room']}")
+    if graphics.get("night_bedroom"):
+        lines.append(f"night_bedroom: {graphics['night_bedroom']}")
+    return lines
+
+
+def format_hub(session: dict) -> str:
+    lines = [
+        f"match: {session['match']}",
+        f"title: {session['title']}",
+        f"dict: {session['dict']}",
+    ]
+    lines.extend(format_graphics(session["graphics"]))
+    lines.append(
+        f"dump_unchanged: {'yes' if session['dump_unchanged'] else 'no'}"
+    )
+    return "\n".join(lines)
+
+
+def photo_from_graphics(graphics: dict, zoom: int = 2):
+    import tkinter as tk
+
+    image = tk.PhotoImage(data=gfx.ppm_bytes(graphics), format="PPM")
+    if zoom != 1:
+        image = image.zoom(zoom, zoom)
+    return image
 
 
 def format_boot(session: dict) -> str:
@@ -190,13 +239,14 @@ def show_scene_window(session: dict) -> None:
     dump_path = Path(session["dump"])
     dict_path = Path(session["dict"])
     given_name = session["given_name"]
+    zoom = 2
 
     root = tk.Tk()
     root.title("Tokimeki Memorial: Forever with You — Native")
-    root.geometry("760x460+40+40")
+    root.geometry("720x620+40+40")
     root.lift()
 
-    frame = ttk.Frame(root, padding=16)
+    frame = ttk.Frame(root, padding=12)
     frame.pack(fill=tk.BOTH, expand=True)
 
     ttk.Label(
@@ -205,17 +255,29 @@ def show_scene_window(session: dict) -> None:
         font=("Segoe UI", 12, "bold"),
     ).pack(anchor=tk.W)
     speaker = ttk.Label(frame, text=played["speaker"], font=("Segoe UI", 12, "bold"))
-    speaker.pack(anchor=tk.W, pady=(8, 4))
+    speaker.pack(anchor=tk.W, pady=(4, 2))
     status = ttk.Label(frame, text="")
     status.pack(anchor=tk.W)
 
-    body = tk.Text(frame, wrap=tk.WORD, font=("Segoe UI", 14), height=8)
-    body.pack(fill=tk.BOTH, expand=True, pady=(8, 8))
+    canvas = tk.Canvas(frame, width=320 * zoom, height=240 * zoom, highlightthickness=0)
+    canvas.pack(pady=(8, 8))
+    photo = photo_from_graphics(session["graphics"], zoom)
+    canvas.photo = photo
+    canvas.create_image(0, 0, image=photo, anchor=tk.NW)
+    text_id = canvas.create_text(
+        28 * zoom,
+        192 * zoom,
+        text="",
+        fill="#d8f0d0",
+        font=("Segoe UI", 11),
+        width=250 * zoom,
+        anchor=tk.NW,
+    )
 
     buttons = ttk.Frame(frame)
     buttons.pack(fill=tk.X)
     footer = ttk.Label(frame, text="Dump unchanged. Advance with Next or a choice.")
-    footer.pack(anchor=tk.W, pady=(12, 0))
+    footer.pack(anchor=tk.W, pady=(8, 0))
 
     state = {
         "units": list(played["opening"]),
@@ -231,13 +293,10 @@ def show_scene_window(session: dict) -> None:
     def render() -> None:
         for child in buttons.winfo_children():
             child.destroy()
-        body.configure(state=tk.NORMAL)
-        body.delete("1.0", tk.END)
         if state["finished"]:
             speaker.configure(text=played["speaker"])
             status.configure(text="Scene complete.")
-            body.insert("1.0", "The scene is finished.")
-            body.configure(state=tk.DISABLED)
+            canvas.itemconfigure(text_id, text="The scene is finished.")
             ttk.Button(buttons, text="Close", command=root.destroy).pack(side=tk.RIGHT)
             return
         unit = current_unit()
@@ -250,8 +309,7 @@ def show_scene_window(session: dict) -> None:
                 f"page {state['page_index'] + 1}/{len(pages)}"
             )
         )
-        body.insert("1.0", "\n".join(page))
-        body.configure(state=tk.DISABLED)
+        canvas.itemconfigure(text_id, text="\n".join(page))
         at_last_page = state["page_index"] >= len(pages) - 1
         if unit.get("choices") and at_last_page:
             state["awaiting_choice"] = True
@@ -299,6 +357,47 @@ def show_scene_window(session: dict) -> None:
     root.bind("<Return>", lambda _event: advance())
     root.bind("<space>", lambda _event: advance())
     render()
+    root.mainloop()
+
+
+def show_hub_window(session: dict) -> None:
+    import tkinter as tk
+    from tkinter import ttk
+
+    zoom = 2
+    root = tk.Tk()
+    root.title("Tokimeki Memorial: Forever with You — Native")
+    root.geometry("720x580+40+40")
+    root.lift()
+
+    frame = ttk.Frame(root, padding=12)
+    frame.pack(fill=tk.BOTH, expand=True)
+    ttk.Label(
+        frame,
+        text=f"{session['title']}  [{session['match']}]",
+        font=("Segoe UI", 12, "bold"),
+    ).pack(anchor=tk.W)
+    ttk.Label(frame, text="Hub  95-04-04").pack(anchor=tk.W, pady=(4, 2))
+
+    canvas = tk.Canvas(frame, width=320 * zoom, height=240 * zoom, highlightthickness=0)
+    canvas.pack(pady=(8, 8))
+    photo = photo_from_graphics(session["graphics"], zoom)
+    canvas.photo = photo
+    canvas.create_image(0, 0, image=photo, anchor=tk.NW)
+    canvas.create_text(
+        28 * zoom,
+        188 * zoom,
+        text="Choose a command.",
+        fill="#d8f0d0",
+        font=("Segoe UI", 11),
+        width=250 * zoom,
+        anchor=tk.NW,
+    )
+    ttk.Label(
+        frame,
+        text="Dump art from the player's disc. Night bedroom lighting is not Confirmed.",
+    ).pack(anchor=tk.W)
+    ttk.Button(frame, text="Close", command=root.destroy).pack(anchor=tk.E, pady=(8, 0))
     root.mainloop()
 
 
@@ -496,6 +595,11 @@ def main(argv: list[str] | None = None) -> int:
         help="Headless branch choice for a scene",
     )
     parser.add_argument(
+        "--hub",
+        action="store_true",
+        help="Show the first hub screen with dump graphics",
+    )
+    parser.add_argument(
         "--boot",
         action="store_true",
         help="Boot Rev 4 and reach the title screen",
@@ -523,7 +627,9 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     try:
-        if args.boot:
+        if args.hub:
+            session = load_hub(Path(args.dump), Path(args.dict))
+        elif args.boot:
             session = load_boot(
                 Path(args.dump),
                 Path(args.dict),
@@ -552,11 +658,20 @@ def main(argv: list[str] | None = None) -> int:
         scene_mod.SceneError,
         disc.DiscError,
         serifu.ScriptError,
+        bs.BsError,
+        bustup.BustupError,
+        nbn.NbnError,
+        tim.TimError,
+        gfx.GfxError,
     ) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
 
-    if args.boot:
+    if args.hub:
+        print(format_hub(session), flush=True)
+        if not args.headless:
+            show_hub_window(session)
+    elif args.boot:
         print(format_boot(session), flush=True)
         if not args.headless:
             show_boot_window(session)
