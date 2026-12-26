@@ -34,16 +34,17 @@ screen, name entry, and opening narration. It can also play the first
 Shiori encounter and draw dialogue and hub screens from dump art.
 It can also play dump CD-DA, XA voice, sequenced music, sound effects,
 and opening movies. The hub starts on 95-04-04, runs dump daily
-commands, and shows dictionary-backed prompts. Longer English wraps
-and pages in a PC text box. Unknown dumps are refused. The dump stays
-unchanged. See [plan.md](plan.md) for the later phases.
+commands, and shows dictionary-backed prompts. `--scene` now walks the
+dump GEKO conversation tables for that first encounter. Longer English
+wraps and pages in a PC text box. Unknown dumps are refused. The dump
+stays unchanged. See [plan.md](plan.md) for the later phases.
 
 - known dump identities in [`data/discs.json`](data/discs.json)
 - a checker that identifies dumps kept in `source/`
 - a reader that opens a dump and prints one named file
 - a lookup that resolves one dialogue unit by ID
-- English scene, boot, and hub entries in `translations/en-GB/`
-- a host that boots Rev 4, plays a translated scene, draws dump
+- English scene, boot, hub, and speaker entries in `translations/en-GB/`
+- a host that boots Rev 4, plays a dump-backed conversation, draws dump
   graphics, plays dump audio and movies, and runs the daily hub
 
 The first fully supported dump is Japan Rev 4 (`SLPS-00065`, `VER143`).
@@ -79,10 +80,11 @@ python runtime/host.py --dump "source/japan-rev4/Tokimeki Memorial - Forever wit
 ```
 
 The first command still shows the Phase 3 proof unit. `--scene` plays
-the first Shiori encounter from `translations/en-GB/`, draws dump
-street art, the Shiori bust, and UI tiles, and plays dump `FUJI_VOL`
-music. `--hub` starts the daily loop on 95-04-04 with dump stats and
-art. Pass `--command rest` or another dump command to advance a day.
+the first Shiori encounter from dump GEKO tables and
+`translations/en-GB/`, draws dump street art, the Shiori bust, and UI
+tiles, and plays dump `FUJI_VOL` music. `--hub` starts the daily loop
+on 95-04-04 with dump stats and art. Pass `--command rest` or another
+dump command to advance a day.
 `--boot` loads `PSX.EXE` from the dump and
 reaches the title screen. Game start then asks for a name and plays
 the opening narration. `--movie` plays `KONAMIC3.STR`; pass `open` for
@@ -107,7 +109,7 @@ python -m unittest discover -s tools -p "test_*.py"
 | `plan.md` | Phases, goals, and todos |
 | `AGENTS.md` | Rules for working in this repo |
 | `data/discs.json` | Public dump identities |
-| `data/scenes/` | Scene unit IDs for the native host |
+| `data/scenes/` | Mapped scene IDs kept as a comparison fixture |
 | `tools/check_disc.py` | Identify a player-supplied dump |
 | `tools/check_sources.py` | Identify every dump kept in `source/` |
 | `tools/read_disc_file.py` | Read one named file from a dump |
@@ -120,5 +122,6 @@ python -m unittest discover -s tools -p "test_*.py"
 | `runtime/calendar.py` | Rev 4 calendar and day advance |
 | `runtime/stats.py` | Rev 4 stats and daily command rows |
 | `runtime/hub.py` | Daily hub loop and dictionary prompts |
+| `runtime/event.py` | Dump conversation tables for the first encounter |
 | `runtime/sound.py` | Dump CD-DA, XA, SEQ, SFX, and movie playback |
 | `source/` | Local dumps, never committed |

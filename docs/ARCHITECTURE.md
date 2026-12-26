@@ -36,7 +36,16 @@ English dictionary entry while the `0x71` control and the following unit
 stay in place.
 
 The native host identifies the dump, loads a dictionary folder, and
-plays a mapped scene by unit ID. Unknown dumps are refused.
+plays a conversation by unit ID. Unknown dumps are refused.
+
+Confirmed on the local Rev 4 dump: `--scene` reads `EXEDIR/GEKO.EXN`
+and `SERIFU/GEKO.BIN`. The overlay writes the outer dialogue table at
+`0x801996B8`. Inner tables hold record pointers into GEKO units. The
+first Shiori encounter walks those dump groups, keeps the `0x71` choice
+and both following branches, and inserts the given name at `0x50`. The
+speaker label comes from `PSX.EXE` and uses the dictionary, with
+Japanese fallback. `EVENT/*.BIN` bytecode is not Confirmed. The group
+order for this encounter is Highly likely.
 
 Confirmed on the local Rev 4 dump: some GEKO units begin with PS1 RAM
 pointers, then the spoken line. The `0x50` opcode inserts the given

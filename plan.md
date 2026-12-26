@@ -36,7 +36,7 @@ images, extracted files, BIOS files, or Japanese script dumps.
 | 7 | Graphics and portraits | Done |
 | 8 | Audio and movies | Done |
 | 9 | Calendar, stats, and hub | Done |
-| 10 | Events and conversations | Waiting on Phase 9 |
+| 10 | Events and conversations | Done |
 | 11 | Minigames | Waiting on Phase 9 |
 | 12 | Saves and name entry | Waiting on Phase 6 |
 | 13 | Endings | Waiting on Phase 10 |
@@ -324,18 +324,30 @@ Phase 10.
 
 ## Phase 10 — Events and conversations
 
-**Status:** Waiting on Phase 9
+**Status:** Done
 
 **Goal:** Run original events and conversations, including choices.
 
-- [ ] Load event and overlay data from the dump
-- [ ] Keep conversation branch and choice structure
-- [ ] Keep dynamic insertions such as names
-- [ ] Keep speaker labels
-- [ ] Verify one known conversation against the dump
+Confirmed on the local Rev 4 dump: `GEKO.EXN` writes the GEKO outer
+table at `0x801996B8`. Inner tables point at the first Shiori encounter
+records. The speaker label lives in `PSX.EXE`.
+
+- [x] Load event and overlay data from the dump
+- [x] Keep conversation branch and choice structure
+- [x] Keep dynamic insertions such as names
+- [x] Keep speaker labels
+- [x] Verify one known conversation against the dump
 
 **Done when:** a known event can be played through with correct choices
 and following scenes.
+
+**Proof of completion:** `runtime/host.py --scene` walks dump GEKO
+tables for the first Shiori encounter, keeps the `0x71` choice and both
+following branches, inserts the given name at `0x50`, and draws the
+speaker label from the dictionary with Japanese fallback. The dump
+stays unchanged. `EVENT/*.BIN` bytecode, the April 4–12 opening
+stretch, and a hub-to-event handoff are not Confirmed. The group order
+for this encounter is Highly likely.
 
 ## Phase 11 — Minigames
 
