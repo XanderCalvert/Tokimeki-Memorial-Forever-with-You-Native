@@ -33,17 +33,18 @@ dictionary, boot the original executable path, and reach the title
 screen, name entry, and opening narration. It can also play the first
 Shiori encounter and draw dialogue and hub screens from dump art.
 It can also play dump CD-DA, XA voice, sequenced music, sound effects,
-and opening movies. Longer English wraps and pages in a PC text box.
-Unknown dumps are refused. The dump stays unchanged. See [plan.md](plan.md)
-for the later phases.
+and opening movies. The hub starts on 95-04-04, runs dump daily
+commands, and shows dictionary-backed prompts. Longer English wraps
+and pages in a PC text box. Unknown dumps are refused. The dump stays
+unchanged. See [plan.md](plan.md) for the later phases.
 
 - known dump identities in [`data/discs.json`](data/discs.json)
 - a checker that identifies dumps kept in `source/`
 - a reader that opens a dump and prints one named file
 - a lookup that resolves one dialogue unit by ID
-- English scene and boot entries in `translations/en-GB/`
+- English scene, boot, and hub entries in `translations/en-GB/`
 - a host that boots Rev 4, plays a translated scene, draws dump
-  graphics, and plays dump audio and movies
+  graphics, plays dump audio and movies, and runs the daily hub
 
 The first fully supported dump is Japan Rev 4 (`SLPS-00065`, `VER143`).
 Other known dumps are detected first.
@@ -71,6 +72,7 @@ python tools/lookup_unit.py "source/japan-rev4/Tokimeki Memorial - Forever with 
 python runtime/host.py --dump "source/japan-rev4/Tokimeki Memorial - Forever with You (Japan) (Rev 4).cue"
 python runtime/host.py --dump "source/japan-rev4/Tokimeki Memorial - Forever with You (Japan) (Rev 4).cue" --scene --given-name Alex
 python runtime/host.py --dump "source/japan-rev4/Tokimeki Memorial - Forever with You (Japan) (Rev 4).cue" --hub
+python runtime/host.py --dump "source/japan-rev4/Tokimeki Memorial - Forever with You (Japan) (Rev 4).cue" --hub --command rest --headless
 python runtime/host.py --dump "source/japan-rev4/Tokimeki Memorial - Forever with You (Japan) (Rev 4).cue" --boot
 python runtime/host.py --dump "source/japan-rev4/Tokimeki Memorial - Forever with You (Japan) (Rev 4).cue" --movie
 python runtime/host.py --dump "source/japan-rev4/Tokimeki Memorial - Forever with You (Japan) (Rev 4).cue" --cdda
@@ -79,8 +81,9 @@ python runtime/host.py --dump "source/japan-rev4/Tokimeki Memorial - Forever wit
 The first command still shows the Phase 3 proof unit. `--scene` plays
 the first Shiori encounter from `translations/en-GB/`, draws dump
 street art, the Shiori bust, and UI tiles, and plays dump `FUJI_VOL`
-music. `--hub` draws the first hub from dump checker, stats, icons,
-and the day bedroom window. `--boot` loads `PSX.EXE` from the dump and
+music. `--hub` starts the daily loop on 95-04-04 with dump stats and
+art. Pass `--command rest` or another dump command to advance a day.
+`--boot` loads `PSX.EXE` from the dump and
 reaches the title screen. Game start then asks for a name and plays
 the opening narration. `--movie` plays `KONAMIC3.STR`; pass `open` for
 `OPENXA.STR`. `--cdda`, `--xa`, `--seq`, and `--sfx` play Track 2, XA
@@ -114,5 +117,8 @@ python -m unittest discover -s tools -p "test_*.py"
 | `runtime/host.py` | Native host for a player-supplied dump |
 | `runtime/boot.py` | Rev 4 boot, title, name entry, and opening |
 | `runtime/gfx.py` | Dump graphics for dialogue and hub screens |
+| `runtime/calendar.py` | Rev 4 calendar and day advance |
+| `runtime/stats.py` | Rev 4 stats and daily command rows |
+| `runtime/hub.py` | Daily hub loop and dictionary prompts |
 | `runtime/sound.py` | Dump CD-DA, XA, SEQ, SFX, and movie playback |
 | `source/` | Local dumps, never committed |

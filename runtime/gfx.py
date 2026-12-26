@@ -26,6 +26,7 @@ if str(RUNTIME) not in sys.path:
 
 import bs
 import bustup
+import calendar as calendar_mod
 import disc
 import exe
 import nbn
@@ -305,7 +306,9 @@ def blit_date(dest: dict, examine: dict, year: str, month: str, day: str, weekda
         cursor += DIGIT_H - 1
     blit_glyph(dest, examine, DAY_BOX, WEEK_Y, WEEK_H, x, cursor)
     cursor += WEEK_H - 2
-    blit_glyph(dest, examine, WEEK_BOXES[weekday], WEEK_Y, WEEK_H, x, cursor)
+    # EXAMINE weekday row holds 火 through 日. A 月 glyph was not found there.
+    if weekday in WEEK_BOXES:
+        blit_glyph(dest, examine, WEEK_BOXES[weekday], WEEK_Y, WEEK_H, x, cursor)
 
 
 def blit_number(dest: dict, examine: dict, value: str, x: int, y: int) -> None:
@@ -357,18 +360,28 @@ def compose_dialogue(assets: dict) -> dict:
     return screen
 
 
-def compose_hub(assets: dict) -> dict:
+def compose_hub(
+    assets: dict,
+    year: str = "95",
+    month: str = "4",
+    day: str = "4",
+    weekday: str = "fire",
+    shown_stats: list[int] | None = None,
+) -> dict:
     screen = blank_screen()
     tile_checker(screen, assets["checker"])
     pal8 = assets["pal8"]
     draw_box(screen, assets["examine"], pal8, 8, 4, 276, 58)
     stats = assets["examine_stats"]
-    for index, (label, value) in enumerate(STAT_LABELS):
+    values = shown_stats
+    if values is None:
+        values = [int(value) for _label, value in STAT_LABELS]
+    for index, (label, _placeholder) in enumerate(STAT_LABELS):
         col = index % 3
         row = index // 3
         lx, ly, lw, lh = label
         blit(screen, stats, 16 + col * 88, 10 + row * 16, lx, ly, lw, min(lh, 12), skip_index=0)
-        blit_number(screen, stats, value, 36 + col * 88, 10 + row * 16)
+        blit_number(screen, stats, f"{values[index]:03d}", 36 + col * 88, 10 + row * 16)
     # Day bedroom window from the dump. Night lighting is not Confirmed.
     room_x, room_y, room_w, room_h = ROOM_CROP
     blit(screen, assets["room"], 86, 66, room_x, room_y, room_w, 104)
@@ -378,10 +391,12 @@ def compose_hub(assets: dict) -> dict:
         row = index // 3
         blit(screen, icons, 10 + col * 22, 70 + row * 20, sx, sy, sw, sh, skip_index=0)
     draw_date_plate(screen, assets["examine"], pal8, 292, 66, 104)
-    blit_date(screen, assets["examine"], "95", "4", "4", "fire", 300, 70)
+    blit_date(screen, assets["examine"], year, month, day, weekday, 300, 70)
     draw_box(screen, assets["examine"], pal8, 12, 176, 296, 56)
     screen["kind"] = "hub"
-    screen["date"] = "95-04-04"
+    screen["date"] = f"{year}-{int(month):02d}-{int(day):02d}"
+    screen["weekday"] = weekday
+    screen["weekday_glyph"] = "found" if weekday in WEEK_BOXES else "not_confirmed"
     screen["sources"] = assets["sources"]
     screen["night_bedroom"] = "not_confirmed"
     return screen
@@ -402,9 +417,19 @@ def load_dialogue(image: disc.DiscImage) -> dict:
     }
 
 
-def load_hub(image: disc.DiscImage) -> dict:
-    assets = load_assets(image)
-    screen = compose_hub(assets)
+def hub_graphics(assets: dict, game: dict | None = None) -> dict:
+    if game is None:
+        screen = compose_hub(assets)
+    else:
+        date = game["date"]
+        screen = compose_hub(
+            assets,
+            year=f"{date['year']:02d}",
+            month=str(date["month"]),
+            day=str(date["day"]),
+            weekday=calendar_mod.weekday_key(date["weekday"]),
+            shown_stats=game["shown"],
+        )
     return {
         "kind": "hub",
         "width": screen["width"],
@@ -412,6 +437,13 @@ def load_hub(image: disc.DiscImage) -> dict:
         "rgb": bytes(screen["rgb"]),
         "sources": assets["sources"],
         "date": screen["date"],
+        "weekday": screen["weekday"],
+        "weekday_glyph": screen["weekday_glyph"],
         "room": f"{assets['room']['width']}x{assets['room']['height']}",
         "night_bedroom": "not_confirmed",
     }
+
+
+def load_hub(image: disc.DiscImage, game: dict | None = None) -> dict:
+    assets = load_assets(image)
+    return hub_graphics(assets, game)

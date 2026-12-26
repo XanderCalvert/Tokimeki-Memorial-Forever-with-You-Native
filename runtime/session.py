@@ -20,9 +20,11 @@ import boot
 import check_disc
 import disc
 import gfx
+import hub as hub_mod
 import scene
 import serifu
 import sound
+import stats as stats_mod
 
 DEFAULT_DICT = ROOT / "translations" / "en-GB"
 PROOF_UNIT_ID = "f15b7969b38797d9"
@@ -123,13 +125,17 @@ def load_scene(
 def load_hub(
     dump_path: Path,
     dict_path: Path | None = None,
+    seed: int | None = None,
 ) -> dict:
     dump_path = Path(dump_path)
     dict_path = DEFAULT_DICT if dict_path is None else Path(dict_path)
     before = dump_hashes(dump_path)
     matched = identify_dump(dump_path)
+    dictionary = serifu.load_dictionary(dict_path)
     with disc.DiscImage.open(dump_path) as image:
-        graphics = gfx.load_hub(image)
+        assets = gfx.load_assets(image)
+        game = hub_mod.new_game(image, dictionary)
+        graphics = gfx.hub_graphics(assets, game)
     after = dump_hashes(dump_path)
     if before != after:
         raise HostError("dump changed while loading")
@@ -139,8 +145,34 @@ def load_hub(
         "match": matched["id"],
         "title": matched["title"],
         "graphics": graphics,
+        "hub": hub_mod.public_state(game),
+        "game": game,
+        "assets": assets,
+        "dictionary": dictionary,
+        "rng": stats_mod.new_rng(seed),
         "dump_unchanged": True,
     }
+
+
+def apply_hub_commands(session: dict, commands: list[str]) -> dict:
+    dump_path = Path(session["dump"])
+    before = dump_hashes(dump_path)
+    with disc.DiscImage.open(dump_path) as image:
+        for command in commands:
+            hub_mod.run_command(
+                session["game"],
+                image,
+                session["dictionary"],
+                command,
+                session["rng"],
+            )
+        session["graphics"] = gfx.hub_graphics(session["assets"], session["game"])
+        session["hub"] = hub_mod.public_state(session["game"])
+    after = dump_hashes(dump_path)
+    if before != after:
+        raise HostError("dump changed while loading")
+    session["dump_unchanged"] = True
+    return session
 
 
 def load_audio(
