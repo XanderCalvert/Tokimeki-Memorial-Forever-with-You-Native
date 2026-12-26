@@ -57,9 +57,8 @@ prompts and the opening narration in `NAME_ENT.EXN`. The opening `0x50`
 inserts the full name. Missing dictionary entries fall back to Japanese.
 
 Title menu wording was not found as dump text. The host shows Game start
-and Options as PC labels for that screen. Opening movie files are
-present on the dump; playback is later. Original MIPS is not executed
-yet.
+and Options as PC labels for that screen. Opening movie files play
+from the dump. Original MIPS is not executed yet.
 
 Confirmed on the local Rev 4 dump: `--scene` draws `BS/D_01_49.BS`,
 `BUSTUP/HU01.BIN`, the mint checker from `FUKUTEST/MAINROM.NBN`, and
@@ -67,6 +66,15 @@ date glyphs from `FUKUTEST/EXAMINE.NBN`. `--hub` draws the same UI
 sheets plus the day bedroom still `BS/X_02_07.BS`. Palettes come from
 `PSX.EXE`. Night lighting for the hub bedroom is not Confirmed. Exact
 MIPS placement is not Confirmed. The dump stays unchanged.
+
+Confirmed on the local Rev 4 dump: Track 2 is CD-DA. XA voice files in
+`/CDROM/XA_G/` are Form 2. VAB banks use `pBAV`, and SEQ files use a
+Konami prefix plus `pQES`. STR movies keep MDEC video and XA audio.
+`--scene` plays `FUJI_VOL` with the dump picture and dictionary text.
+Confirmed on the local Rev 4 dump: `PSX.EXE` character slot 0 points
+at `FUJISAKI.XA` and `FUJI_VOL`. XA clip boundaries follow the sector
+file number. The first-encounter voice clip ID is not Confirmed.
+Decoded audio and video are not committed.
 
 ## First proof
 

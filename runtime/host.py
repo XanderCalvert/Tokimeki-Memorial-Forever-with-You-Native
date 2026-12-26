@@ -1,8 +1,8 @@
 """Native host for a player-supplied Tokimeki Memorial dump.
 
 Opens a known dump, loads a dictionary, and shows the proof unit, a
-translated scene, the first hub, or the Rev 4 boot path. Use
---headless to print without a window.
+translated scene, the first hub, the Rev 4 boot path, dump audio, or
+a dump movie. Use --headless to print without a window.
 """
 from __future__ import annotations
 
@@ -18,6 +18,7 @@ from session import (
     DEFAULT_SURNAME,
     PROOF_UNIT_ID,
     HostError,
+    load_audio,
     load_boot,
     load_hub,
     load_proof,
@@ -26,14 +27,20 @@ from session import (
 import boot as boot_mod
 import bs
 import bustup
+import cdda
 import disc
 import exe
 import gfx
+import movie
 import nbn
 import scene as scene_mod
+import seq
 import serifu
+import sound
 import strings
 import tim
+import vab
+import xa
 
 
 def continue_boot(
@@ -105,6 +112,65 @@ def format_scene(session: dict) -> str:
     graphics = session.get("graphics")
     if graphics:
         lines.extend(format_graphics(graphics))
+    audio = session.get("audio")
+    if audio:
+        lines.extend(format_scene_audio(audio))
+    lines.append(
+        f"dump_unchanged: {'yes' if session['dump_unchanged'] else 'no'}"
+    )
+    return "\n".join(lines)
+
+
+def format_clip(prefix: str, clip: dict) -> list[str]:
+    lines = [
+        f"{prefix}: {clip.get('kind', 'audio')} {clip.get('path', clip.get('source', '-'))}",
+        f"{prefix}_seconds: {clip.get('seconds', 0):.3f}",
+        f"{prefix}_peak: {clip.get('peak', 0)}",
+    ]
+    if "sample_rate" in clip:
+        lines.append(f"{prefix}_rate: {clip['sample_rate']}")
+    if "channel" in clip:
+        lines.append(f"{prefix}_channel: {clip['channel']}")
+    if "coding" in clip:
+        lines.append(f"{prefix}_coding: {clip['coding']:#04x}")
+    if "file_id" in clip:
+        lines.append(f"{prefix}_file: {clip['file_id']}")
+    return lines
+
+
+def format_scene_audio(audio: dict) -> list[str]:
+    lines = [
+        f"audio_map: {audio['mapping']}",
+        f"audio_note: {audio['note']}",
+    ]
+    lines.extend(format_clip("bgm", audio["bgm"]))
+    if audio.get("voice"):
+        lines.extend(format_clip("voice", audio["voice"]))
+    return lines
+
+
+def format_audio(session: dict) -> str:
+    audio = session["audio"]
+    lines = [
+        f"match: {session['match']}",
+        f"title: {session['title']}",
+    ]
+    if audio.get("kind") == "movie":
+        info = audio["info"]
+        lines.extend(
+            [
+                f"movie: {info['path']} {info['width']}x{info['height']}",
+                f"movie_frames: {info['frames']}",
+                f"movie_fps: {audio['fps']:.2f}",
+                f"movie_seconds: {audio['seconds']:.3f}",
+                f"movie_peak: {audio['peak']}",
+                f"preview_frame: {audio['preview']['frame']}",
+            ]
+        )
+    else:
+        lines.extend(format_clip("audio", audio))
+        if audio.get("source"):
+            lines.append(f"audio_source: {audio['source']}")
     lines.append(
         f"dump_unchanged: {'yes' if session['dump_unchanged'] else 'no'}"
     )
@@ -169,10 +235,22 @@ def format_boot(session: dict) -> str:
         f"memory_card: {booted['memory_card']['id']} language={booted['memory_card']['language']}",
         f"memory_card_text: {booted['memory_card']['text']}",
     ]
-    for movie in booted["opening_files"]:
+    for opening in booted["opening_files"]:
         lines.append(
-            f"opening_file: {movie['path']} lba={movie['lba']} size={movie['size']}"
+            f"opening_file: {opening['path']} lba={opening['lba']} size={opening['size']}"
         )
+    audio = session.get("audio")
+    if audio:
+        konami = audio["konami"]
+        opening_movie = audio["opening"]
+        lines.append(
+            f"movie: {konami['path']} {konami['width']}x{konami['height']} frames={konami['frames']}"
+        )
+        lines.append(
+            f"movie: {opening_movie['path']} {opening_movie['width']}x{opening_movie['height']} frames={opening_movie['frames']}"
+        )
+        lines.extend(format_clip("title_audio", audio["title"]))
+        lines.append(f"audio_map: {audio['mapping']}")
     if booted["screen"] == "title":
         for action in booted["title_actions"]:
             lines.append(f"title_action: {action}")
@@ -354,8 +432,20 @@ def show_scene_window(session: dict) -> None:
             state["finished"] = True
         render()
 
+    def play_scene_sound() -> None:
+        audio = session.get("audio")
+        if not audio:
+            return
+        sound.play_wav(audio["bgm"]["wav"])
+
+    def close_scene() -> None:
+        sound.stop()
+        root.destroy()
+
+    root.protocol("WM_DELETE_WINDOW", close_scene)
     root.bind("<Return>", lambda _event: advance())
     root.bind("<space>", lambda _event: advance())
+    play_scene_sound()
     render()
     root.mainloop()
 
@@ -426,7 +516,10 @@ def show_boot_window(session: dict) -> None:
     form.pack(fill=tk.X)
     buttons = ttk.Frame(frame)
     buttons.pack(fill=tk.X, pady=(8, 0))
-    footer = ttk.Label(frame, text="Dump unchanged. Movies play in a later phase.")
+    footer = ttk.Label(
+        frame,
+        text="Dump unchanged. Play movies from the title screen.",
+    )
     footer.pack(anchor=tk.W, pady=(12, 0))
 
     state = {
@@ -460,7 +553,13 @@ def show_boot_window(session: dict) -> None:
         ttk.Button(buttons, text="Game start", command=start_game).pack(
             side=tk.LEFT, padx=(0, 8)
         )
+        ttk.Button(buttons, text="Play movies", command=play_opening_movies).pack(
+            side=tk.LEFT, padx=(0, 8)
+        )
         ttk.Button(buttons, text="Options", command=show_options).pack(side=tk.LEFT)
+        title_audio = state["session"].get("audio", {}).get("title")
+        if title_audio:
+            sound.play_wav(title_audio["wav"])
 
     def show_options() -> None:
         clear(form)
@@ -472,7 +571,15 @@ def show_boot_window(session: dict) -> None:
         )
         ttk.Button(buttons, text="Back", command=show_title).pack(side=tk.RIGHT)
 
+    def play_opening_movies() -> None:
+        sound.stop()
+        play_movie_sequence(
+            Path(state["session"]["dump"]),
+            ["konami", "open"],
+        )
+
     def start_game() -> None:
+        sound.stop()
         state["session"] = continue_boot(state["session"], started=True)
         show_name_entry()
 
@@ -559,7 +666,140 @@ def show_boot_window(session: dict) -> None:
 
     root.bind("<Return>", on_advance)
     root.bind("<space>", lambda _event: on_advance() if state["session"]["boot"]["screen"] == "opening" else None)
+    def close_boot() -> None:
+        sound.stop()
+        root.destroy()
+
+    root.protocol("WM_DELETE_WINDOW", close_boot)
     show_title()
+    root.mainloop()
+
+
+def photo_from_rgb(frame: dict, zoom: int = 2):
+    import tkinter as tk
+
+    image = tk.PhotoImage(
+        data=gfx.ppm_bytes(
+            {
+                "width": frame["width"],
+                "height": frame["height"],
+                "rgb": frame["rgb"],
+            }
+        ),
+        format="PPM",
+    )
+    if zoom != 1:
+        image = image.zoom(zoom, zoom)
+    return image
+
+
+def play_movie_sequence(dump_path: Path, names: list[str]) -> None:
+    import tkinter as tk
+    from tkinter import ttk
+
+    zoom = 2
+    root = tk.Tk()
+    root.title("Tokimeki Memorial: Forever with You — Native")
+    root.lift()
+    frame = ttk.Frame(root, padding=12)
+    frame.pack(fill=tk.BOTH, expand=True)
+    status = ttk.Label(frame, text="")
+    status.pack(anchor=tk.W)
+    canvas = tk.Canvas(frame, width=320 * zoom, height=240 * zoom, highlightthickness=0, bg="black")
+    canvas.pack(pady=(8, 8))
+    image_id = canvas.create_image(0, 0, anchor=tk.NW)
+    ttk.Button(frame, text="Close", command=lambda: close_movie()).pack(anchor=tk.E)
+
+    state = {"names": list(names), "index": 0, "after": None, "image": None, "frames": None}
+
+    def close_movie() -> None:
+        if state["after"] is not None:
+            root.after_cancel(state["after"])
+        if state["frames"] is not None:
+            state["frames"].close()
+        if state["image"] is not None:
+            state["image"].close()
+        sound.stop()
+        root.destroy()
+
+    root.protocol("WM_DELETE_WINDOW", close_movie)
+
+    def play_next() -> None:
+        if state["frames"] is not None:
+            state["frames"].close()
+            state["frames"] = None
+        if state["image"] is not None:
+            state["image"].close()
+            state["image"] = None
+        if state["index"] >= len(state["names"]):
+            status.configure(text="Movies finished.")
+            return
+        name = state["names"][state["index"]]
+        state["index"] += 1
+        image = disc.DiscImage.open(dump_path)
+        state["image"] = image
+        loaded = movie.load_movie(image, name)
+        status.configure(
+            text=(
+                f"{loaded['path']}  {loaded['info']['width']}x{loaded['info']['height']}  "
+                f"{loaded['info']['frames']} frames"
+            )
+        )
+        sound.play_wav(loaded["wav"])
+        delay = max(1, int(1000 / max(loaded["fps"], 1)))
+        canvas.configure(
+            width=loaded["info"]["width"] * zoom,
+            height=loaded["info"]["height"] * zoom,
+        )
+        frames = movie.iter_frames(image, loaded["path"])
+        state["frames"] = frames
+
+        def show_frame() -> None:
+            try:
+                frame = next(frames)
+            except StopIteration:
+                sound.stop()
+                play_next()
+                return
+            photo = photo_from_rgb(frame, zoom)
+            canvas.photo = photo
+            canvas.itemconfigure(image_id, image=photo)
+            state["after"] = root.after(delay, show_frame)
+
+        show_frame()
+
+    play_next()
+    root.mainloop()
+
+
+def show_audio_window(session: dict) -> None:
+    import tkinter as tk
+    from tkinter import ttk
+
+    audio = session["audio"]
+    root = tk.Tk()
+    root.title("Tokimeki Memorial: Forever with You — Native")
+    root.geometry("640x240+40+40")
+    root.lift()
+    frame = ttk.Frame(root, padding=16)
+    frame.pack(fill=tk.BOTH, expand=True)
+    ttk.Label(
+        frame,
+        text=f"{session['title']}  [{session['match']}]",
+        font=("Segoe UI", 12, "bold"),
+    ).pack(anchor=tk.W)
+    ttk.Label(frame, text=format_audio(session), justify=tk.LEFT).pack(
+        anchor=tk.W, pady=(8, 8)
+    )
+    if audio.get("wav"):
+        sound.play_wav(audio["wav"])
+    ttk.Button(frame, text="Close", command=root.destroy).pack(anchor=tk.E)
+
+    def close_audio() -> None:
+        sound.stop()
+        root.destroy()
+
+    root.protocol("WM_DELETE_WINDOW", close_audio)
     root.mainloop()
 
 
@@ -605,6 +845,34 @@ def main(argv: list[str] | None = None) -> int:
         help="Boot Rev 4 and reach the title screen",
     )
     parser.add_argument(
+        "--cdda",
+        action="store_true",
+        help="Play Track 2 CD-DA from the dump",
+    )
+    parser.add_argument(
+        "--xa",
+        nargs="?",
+        const="FUJISAKI",
+        help="Play XA voice from Track 1, default FUJISAKI",
+    )
+    parser.add_argument(
+        "--seq",
+        nargs="?",
+        const="FUJI_VOL",
+        help="Play sequenced music, default FUJI_VOL",
+    )
+    parser.add_argument(
+        "--sfx",
+        action="store_true",
+        help="Play a COM_MIX sound effect from the dump",
+    )
+    parser.add_argument(
+        "--movie",
+        nargs="?",
+        const="konami",
+        help="Play a dump movie, default konami; use open for OPENXA",
+    )
+    parser.add_argument(
         "--start",
         action="store_true",
         help="With --boot, take Game start into name entry",
@@ -629,6 +897,17 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.hub:
             session = load_hub(Path(args.dump), Path(args.dict))
+        elif args.movie:
+            movie_name = "konami" if args.movie == "all" else args.movie
+            session = load_audio(Path(args.dump), "movie", movie_name)
+        elif args.cdda:
+            session = load_audio(Path(args.dump), "cdda")
+        elif args.xa:
+            session = load_audio(Path(args.dump), "xa", args.xa)
+        elif args.seq:
+            session = load_audio(Path(args.dump), "seq", args.seq)
+        elif args.sfx:
+            session = load_audio(Path(args.dump), "sfx")
         elif args.boot:
             session = load_boot(
                 Path(args.dump),
@@ -663,6 +942,12 @@ def main(argv: list[str] | None = None) -> int:
         nbn.NbnError,
         tim.TimError,
         gfx.GfxError,
+        cdda.CddaError,
+        xa.XaError,
+        vab.VabError,
+        seq.SeqError,
+        movie.MovieError,
+        sound.SoundError,
     ) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
@@ -679,6 +964,14 @@ def main(argv: list[str] | None = None) -> int:
         print(format_scene(session), flush=True)
         if not args.headless:
             show_scene_window(session)
+    elif args.movie or args.cdda or args.xa or args.seq or args.sfx:
+        print(format_audio(session), flush=True)
+        if not args.headless:
+            if args.movie:
+                names = ["konami", "open"] if args.movie == "all" else [args.movie]
+                play_movie_sequence(Path(args.dump), names)
+            else:
+                show_audio_window(session)
     else:
         print(format_proof(session), flush=True)
         if not args.headless:

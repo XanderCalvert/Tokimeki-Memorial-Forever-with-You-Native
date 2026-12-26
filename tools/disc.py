@@ -1,8 +1,10 @@
 """Read files from a player-supplied PlayStation cue/bin.
 
-Track 1 is MODE2/2352. Form 1 user data is 2048 bytes per sector. The
-reader opens the dump, walks ISO9660 with resync for non-conformant
-directory records, and returns file bytes. It writes nothing.
+Track 1 is MODE2/2352. Form 1 user data is 2048 bytes per sector.
+Form 2 user data is 2324 bytes and is used for XA audio and STR movie
+sectors. The reader opens the dump, walks ISO9660 with resync for
+non-conformant directory records, and returns file bytes. It writes
+nothing.
 """
 from __future__ import annotations
 
@@ -114,6 +116,20 @@ class DiscImage:
             if entry.path == wanted:
                 return entry
         raise DiscError(f"file not found: {path}")
+
+    def file_sector_count(self, entry: DirEntry) -> int:
+        return (entry.size + FORM1_DATA_LEN - 1) // FORM1_DATA_LEN
+
+    def read_form2(self, lba: int) -> bytes:
+        info = self.sector_info(lba)
+        if not info["sync_ok"]:
+            raise DiscError(f"bad sync at LBA {lba}")
+        if info["mode"] != 2:
+            raise DiscError(f"LBA {lba} is not MODE2")
+        if not info["form2"]:
+            raise DiscError(f"LBA {lba} is Form 1")
+        raw = self.read_raw_sector(lba)
+        return raw[DATA_OFFSET : DATA_OFFSET + FORM2_DATA_LEN]
 
     def read_file(self, path: str) -> bytes:
         entry = self.find(path)

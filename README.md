@@ -32,17 +32,18 @@ The native host can open a local Rev 4 dump, load the English
 dictionary, boot the original executable path, and reach the title
 screen, name entry, and opening narration. It can also play the first
 Shiori encounter and draw dialogue and hub screens from dump art.
-Longer English wraps and pages in a PC text box. Unknown dumps are
-refused. The dump stays unchanged. See [plan.md](plan.md) for the
-later phases.
+It can also play dump CD-DA, XA voice, sequenced music, sound effects,
+and opening movies. Longer English wraps and pages in a PC text box.
+Unknown dumps are refused. The dump stays unchanged. See [plan.md](plan.md)
+for the later phases.
 
 - known dump identities in [`data/discs.json`](data/discs.json)
 - a checker that identifies dumps kept in `source/`
 - a reader that opens a dump and prints one named file
 - a lookup that resolves one dialogue unit by ID
 - English scene and boot entries in `translations/en-GB/`
-- a host that boots Rev 4, plays a translated scene, and draws dump
-  graphics for the first dialogue and hub screens
+- a host that boots Rev 4, plays a translated scene, draws dump
+  graphics, and plays dump audio and movies
 
 The first fully supported dump is Japan Rev 4 (`SLPS-00065`, `VER143`).
 Other known dumps are detected first.
@@ -71,17 +72,22 @@ python runtime/host.py --dump "source/japan-rev4/Tokimeki Memorial - Forever wit
 python runtime/host.py --dump "source/japan-rev4/Tokimeki Memorial - Forever with You (Japan) (Rev 4).cue" --scene --given-name Alex
 python runtime/host.py --dump "source/japan-rev4/Tokimeki Memorial - Forever with You (Japan) (Rev 4).cue" --hub
 python runtime/host.py --dump "source/japan-rev4/Tokimeki Memorial - Forever with You (Japan) (Rev 4).cue" --boot
+python runtime/host.py --dump "source/japan-rev4/Tokimeki Memorial - Forever with You (Japan) (Rev 4).cue" --movie
+python runtime/host.py --dump "source/japan-rev4/Tokimeki Memorial - Forever with You (Japan) (Rev 4).cue" --cdda
 ```
 
 The first command still shows the Phase 3 proof unit. `--scene` plays
-the first Shiori encounter from `translations/en-GB/` and draws dump
-street art, the Shiori bust, and UI tiles. `--hub` draws the first hub
-from dump checker, stats, icons, and the day bedroom window. `--boot`
-loads `PSX.EXE` from the dump and reaches the title screen. Game start
-then asks for a name and plays the opening narration. Pass `--dict` to
-choose another language pack folder. Pass `--headless` to print without
-opening a window. Pass `--choice 0` or `--choice 1` with `--headless` to
-print one branch. Pass `--boot --start --surname Alex --given-name Smith`
+the first Shiori encounter from `translations/en-GB/`, draws dump
+street art, the Shiori bust, and UI tiles, and plays dump `FUJI_VOL`
+music. `--hub` draws the first hub from dump checker, stats, icons,
+and the day bedroom window. `--boot` loads `PSX.EXE` from the dump and
+reaches the title screen. Game start then asks for a name and plays
+the opening narration. `--movie` plays `KONAMIC3.STR`; pass `open` for
+`OPENXA.STR`. `--cdda`, `--xa`, `--seq`, and `--sfx` play Track 2, XA
+voice, sequenced music, and a sound effect. Pass `--dict` to choose
+another language pack folder. Pass `--headless` to print without
+opening a window. Pass `--choice 0` or `--choice 1` with `--headless`
+to print one branch. Pass `--boot --start --surname Alex --given-name Smith`
 with `--headless` to print the opening path.
 
 ## Tests
@@ -108,4 +114,5 @@ python -m unittest discover -s tools -p "test_*.py"
 | `runtime/host.py` | Native host for a player-supplied dump |
 | `runtime/boot.py` | Rev 4 boot, title, name entry, and opening |
 | `runtime/gfx.py` | Dump graphics for dialogue and hub screens |
+| `runtime/sound.py` | Dump CD-DA, XA, SEQ, SFX, and movie playback |
 | `source/` | Local dumps, never committed |
