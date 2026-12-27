@@ -96,6 +96,29 @@ at `FUJISAKI.XA` and `FUJI_VOL`. XA clip boundaries follow the sector
 file number. The first-encounter voice clip ID is not Confirmed.
 Decoded audio and video are not committed.
 
+Confirmed on the local Rev 4 dump: sports-day text lives in
+`TAIIKU/TAI_TX.BIN`. The event menus use the `0x71` separator for
+spoon relay, scavenger hunt, three-legged race, and ball rolling.
+Those sports-day minigames also print a pad-only warning. Club
+practice-match text lives in `SHIAI/SIAI_TX.BIN` and names baseball,
+soccer, tennis, swimming, and basketball days plus opponent schools.
+TwinBee instructions live in `BUNKA/TWINBEE.BIN`: four bosses, D-pad,
+square shot, cross missile, and a ground-speed gauge. `TACO.EXN`
+holds GAME START, SCORES, and GAME OVER. `--minigame` loads that
+catalogue and those text banks through the dictionary path, with
+Japanese fallback. Confirmed on the local Rev 4 dump: overlays load
+at `0x80132000`, and `TAIIKU.EXN` runs the scavenger mash loop with
+sports-scaled gain, pad trigger bit `0x20`, and the dump CPU tables.
+Spoon relay loads `SPOON.BIN` from LBA `0xB8B7` and uses the same
+gain table, with held-pad masks `0x5` and `0xA` for steering.
+`--minigame sports-day --choice 0` plays spoon relay and `--choice 1`
+plays the scavenger run. Overlay mapping for BUNKASAI and EN_NICHI is
+Highly likely from the dump directory names. Practice match overlay
+identity is not Confirmed. Three-legged race, ball rolling, the
+scavenger borrow walk, match, shooter, folk dance, fortune, goldfish,
+shooting-gallery, and RPG battle loops are not Confirmed. The dump
+stays unchanged.
+
 ## First proof
 
 Open Rev 4, resolve one unit, show Japanese, then show a longer English

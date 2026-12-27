@@ -37,7 +37,7 @@ images, extracted files, BIOS files, or Japanese script dumps.
 | 8 | Audio and movies | Done |
 | 9 | Calendar, stats, and hub | Done |
 | 10 | Events and conversations | Done |
-| 11 | Minigames | Waiting on Phase 9 |
+| 11 | Minigames | In progress |
 | 12 | Saves and name entry | Waiting on Phase 6 |
 | 13 | Endings | Waiting on Phase 10 |
 | 14 | Full Rev 4 playthrough | Waiting on Phases 7 to 13 |
@@ -351,16 +351,38 @@ for this encounter is Highly likely.
 
 ## Phase 11 — Minigames
 
-**Status:** Waiting on Phase 9
+**Status:** In progress
 
 **Goal:** Run the original minigames with the original rules.
 
-- [ ] Identify minigame entry points from the dump
+Confirmed on the local Rev 4 dump: overlays load at `0x80132000`.
+`TAIIKU.EXN` reads sports-day text from `TAI_TX` at `0x8018F000`,
+reads the sports stat at `0x800E625E`, and runs the scavenger mash
+loop with pad trigger bit `0x20`. Spoon relay loads `SPOON.BIN` from
+LBA `0xB8B7`, uses the same sports gain table, and steers with held
+pad masks `0x5` and `0xA`. Sports-day text is in `TAIIKU/TAI_TX.BIN`,
+practice-match text is in `SHIAI/SIAI_TX.BIN`, TwinBee instructions
+are in `BUNKA/TWINBEE.BIN`, and `TACO.EXN` holds GAME START, SCORES,
+and GAME OVER. Sports-day choices use `0x71`. Overlay mapping for
+BUNKASAI and EN_NICHI is Highly likely from directory names.
+Practice-match overlay identity is not Confirmed.
+
+- [x] Identify minigame entry points from the dump
 - [ ] Transpose each minigame without rewriting its rules
-- [ ] Keep minigame text on the dictionary path
+- [x] Keep minigame text on the dictionary path
 - [ ] Verify each minigame against original behaviour
 
 **Done when:** every original minigame can be started and finished on PC.
+
+**Current proof:** `runtime/host.py --minigame` lists dump minigames.
+`--minigame sports-day` opens the sports-festival menu from dump
+text, keeps the `0x71` choices, and uses the dictionary with Japanese
+fallback. `--choice 0` runs the spoon-relay loop and `--choice 1`
+runs the scavenger mash loop from `TAIIKU.EXN`; both can finish.
+TwinBee instructions, practice-match day text, and TACO menu labels
+follow the same path. The dump stays unchanged. Three-legged race,
+ball rolling, the scavenger borrow walk, and the other minigame
+loops are not Confirmed, so this phase is not Done.
 
 ## Phase 12 — Saves and name entry
 

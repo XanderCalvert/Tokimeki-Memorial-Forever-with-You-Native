@@ -35,17 +35,23 @@ Shiori encounter and draw dialogue and hub screens from dump art.
 It can also play dump CD-DA, XA voice, sequenced music, sound effects,
 and opening movies. The hub starts on 95-04-04, runs dump daily
 commands, and shows dictionary-backed prompts. `--scene` now walks the
-dump GEKO conversation tables for that first encounter. Longer English
-wraps and pages in a PC text box. Unknown dumps are refused. The dump
-stays unchanged. See [plan.md](plan.md) for the later phases.
+dump GEKO conversation tables for that first encounter. `--minigame`
+lists dump minigames and can open the sports-day menu, TwinBee
+instructions, practice-match text, and TACO overlay labels.
+`--minigame sports-day --choice 0` runs the spoon-relay loop and
+`--choice 1` runs the scavenger mash loop. Longer English wraps and
+pages in a PC text box. Unknown dumps are refused. The dump stays
+unchanged. Other minigame loops are not Confirmed yet. See
+[plan.md](plan.md) for the later phases.
 
 - known dump identities in [`data/discs.json`](data/discs.json)
 - a checker that identifies dumps kept in `source/`
 - a reader that opens a dump and prints one named file
 - a lookup that resolves one dialogue unit by ID
-- English scene, boot, hub, and speaker entries in `translations/en-GB/`
+- English scene, boot, hub, speaker, and minigame entries in `translations/en-GB/`
 - a host that boots Rev 4, plays a dump-backed conversation, draws dump
-  graphics, plays dump audio and movies, and runs the daily hub
+  graphics, plays dump audio and movies, runs the daily hub, and opens
+  dump minigame menus
 
 The first fully supported dump is Japan Rev 4 (`SLPS-00065`, `VER143`).
 Other known dumps are detected first.
@@ -74,6 +80,9 @@ python runtime/host.py --dump "source/japan-rev4/Tokimeki Memorial - Forever wit
 python runtime/host.py --dump "source/japan-rev4/Tokimeki Memorial - Forever with You (Japan) (Rev 4).cue" --scene --given-name Alex
 python runtime/host.py --dump "source/japan-rev4/Tokimeki Memorial - Forever with You (Japan) (Rev 4).cue" --hub
 python runtime/host.py --dump "source/japan-rev4/Tokimeki Memorial - Forever with You (Japan) (Rev 4).cue" --hub --command rest --headless
+python runtime/host.py --dump "source/japan-rev4/Tokimeki Memorial - Forever with You (Japan) (Rev 4).cue" --minigame --headless
+python runtime/host.py --dump "source/japan-rev4/Tokimeki Memorial - Forever with You (Japan) (Rev 4).cue" --minigame sports-day --choice 0 --headless
+python runtime/host.py --dump "source/japan-rev4/Tokimeki Memorial - Forever with You (Japan) (Rev 4).cue" --minigame sports-day --choice 1 --headless
 python runtime/host.py --dump "source/japan-rev4/Tokimeki Memorial - Forever with You (Japan) (Rev 4).cue" --boot
 python runtime/host.py --dump "source/japan-rev4/Tokimeki Memorial - Forever with You (Japan) (Rev 4).cue" --movie
 python runtime/host.py --dump "source/japan-rev4/Tokimeki Memorial - Forever with You (Japan) (Rev 4).cue" --cdda
@@ -84,7 +93,11 @@ the first Shiori encounter from dump GEKO tables and
 `translations/en-GB/`, draws dump street art, the Shiori bust, and UI
 tiles, and plays dump `FUJI_VOL` music. `--hub` starts the daily loop
 on 95-04-04 with dump stats and art. Pass `--command rest` or another
-dump command to advance a day.
+dump command to advance a day. `--minigame` lists dump minigames;
+`--minigame sports-day` opens the sports-festival event menu from
+`TAIIKU/TAI_TX.BIN`. Pass `--choice 0` to run spoon relay. Pass
+`--choice 1` to run the scavenger mash loop from `TAIIKU.EXN`.
+Headless races use `--mash 8` by default.
 `--boot` loads `PSX.EXE` from the dump and
 reaches the title screen. Game start then asks for a name and plays
 the opening narration. `--movie` plays `KONAMIC3.STR`; pass `open` for
@@ -123,5 +136,7 @@ python -m unittest discover -s tools -p "test_*.py"
 | `runtime/stats.py` | Rev 4 stats and daily command rows |
 | `runtime/hub.py` | Daily hub loop and dictionary prompts |
 | `runtime/event.py` | Dump conversation tables for the first encounter |
+| `runtime/minigame.py` | Dump minigame catalogue and sports-day menu |
+| `runtime/taiiku.py` | Rev 4 spoon relay and scavenger run from `TAIIKU.EXN` |
 | `runtime/sound.py` | Dump CD-DA, XA, SEQ, SFX, and movie playback |
 | `source/` | Local dumps, never committed |
