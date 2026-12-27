@@ -328,7 +328,7 @@ def show_minigame_window(session: dict) -> None:
     buttons.pack(fill=tk.X, pady=(8, 0))
     note = ttk.Label(
         frame,
-        text="Dump minigame text. Spoon relay and scavenger hunt run dump TAIIKU loops.",
+        text="Dump minigame text. Spoon relay, scavenger hunt, and three-legged run dump TAIIKU loops.",
     )
     note.pack(anchor=tk.W, pady=(8, 0))
     ttk.Button(frame, text="Close", command=root.destroy).pack(anchor=tk.E, pady=(8, 0))
@@ -366,12 +366,19 @@ def show_minigame_window(session: dict) -> None:
                         text=option,
                         command=lambda choice=index: choose_sports(choice),
                     ).pack(side=tk.LEFT, padx=4)
+            elif played["menu"] == "b":
+                for index, option in enumerate(played["choices_b"]):
+                    ttk.Button(
+                        buttons,
+                        text=option,
+                        command=lambda event=index: choose_event(event),
+                    ).pack(side=tk.LEFT, padx=4)
             race = played.get("race")
             if race:
                 chunks.append(
                     f"Race frames {race['frames']} finished={race['finished']} rank={race['rank']}"
                 )
-            else:
+            elif played["menu"] == "b":
                 chunks.append("The second sports-day menu is shown from dump text.")
         else:
             for line in played.get("lines") or []:
@@ -404,6 +411,21 @@ def show_minigame_window(session: dict) -> None:
             return
         if choice == 1:
             play_scavenger_window(session)
+            return
+        render(session["minigame"])
+
+    def choose_event(event: int) -> None:
+        loaded = load_minigame(
+            Path(session["dump"]),
+            Path(session["dict"]),
+            "sports-day",
+            2,
+            event=event,
+            run_race=False,
+        )
+        session["minigame"] = loaded["minigame"]
+        if event == 0:
+            play_ninin_window(session)
             return
         render(session["minigame"])
 
@@ -553,6 +575,89 @@ def play_spoon_window(session: dict) -> None:
             text=(
                 f"Spoon relay  frame {snap['frames']}  y {snap['player_y']}  "
                 f"scroll {snap['scroll']}  pose {snap['pose_state']}  rank {snap['rank']}"
+            )
+        )
+        draw()
+        if snap["finished"]:
+            status.configure(text=status.cget("text") + "  finished")
+            return
+        held["after"] = root.after(16, step)
+
+    def close_race() -> None:
+        if held["after"] is not None:
+            root.after_cancel(held["after"])
+        root.destroy()
+
+    root.protocol("WM_DELETE_WINDOW", close_race)
+    step()
+    root.mainloop()
+
+
+def play_ninin_window(session: dict) -> None:
+    import tkinter as tk
+    from tkinter import ttk
+
+    dump_path = Path(session["dump"])
+    with disc.DiscImage.open(dump_path) as image:
+        overlay = taiiku_mod.load_overlay(image)
+    race = taiiku_mod.NininRace(overlay, session.get("sports", taiiku_mod.NEW_GAME_SPORTS))
+    root = tk.Tk()
+    root.title("Tokimeki Memorial: Forever with You — Native")
+    root.geometry("720x420+40+40")
+    root.lift()
+    frame = ttk.Frame(root, padding=16)
+    frame.pack(fill=tk.BOTH, expand=True)
+    status = ttk.Label(frame, text="", justify=tk.LEFT)
+    status.pack(anchor=tk.W)
+    canvas = tk.Canvas(frame, width=640, height=240, bg="#204020", highlightthickness=0)
+    canvas.pack(pady=(8, 8))
+    ttk.Label(
+        frame,
+        text="Press Left then Right for dump masks 0x5 and 0xA, in time with the step calls.",
+    ).pack(anchor=tk.W)
+    ttk.Button(frame, text="Close", command=root.destroy).pack(anchor=tk.E, pady=(8, 0))
+    held = {"left": False, "right": False, "after": None}
+
+    def press_left(_event=None) -> None:
+        held["left"] = True
+
+    def release_left(_event=None) -> None:
+        held["left"] = False
+
+    def press_right(_event=None) -> None:
+        held["right"] = True
+
+    def release_right(_event=None) -> None:
+        held["right"] = False
+
+    root.bind("<KeyPress-Left>", press_left)
+    root.bind("<KeyRelease-Left>", release_left)
+    root.bind("<KeyPress-Right>", press_right)
+    root.bind("<KeyRelease-Right>", release_right)
+    root.focus_force()
+
+    def draw() -> None:
+        canvas.delete("all")
+        lanes = [("player", race.y)] + [(f"cpu{index}", cpu.y) for index, cpu in enumerate(race.cpus)]
+        for lane, (_name, y) in enumerate(lanes):
+            row = 40 + lane * 48
+            canvas.create_rectangle(20, row, 620, row + 28, fill="#2f5d2f", outline="")
+            x = 40 + max(0, y + 160) * 2
+            canvas.create_oval(x, row + 4, x + 20, row + 24, fill="#f2d16b" if lane == 0 else "#d0d0d0")
+        finish = 40 + max(0, race.finish_x[0] + 160)
+        canvas.create_line(finish, 20, finish, 220, fill="white")
+
+    def step() -> None:
+        pad = 0
+        if held["left"]:
+            pad |= taiiku_mod.PAD_MASK_5
+        if held["right"]:
+            pad |= taiiku_mod.PAD_MASK_A
+        snap = race.tick(pad)
+        status.configure(
+            text=(
+                f"Three-legged  frame {snap['frames']}  y {snap['player_y']}  "
+                f"scroll {snap['scroll']}  state {snap['state']}  rank {snap['rank']}"
             )
         )
         draw()
@@ -1246,6 +1351,11 @@ def main(argv: list[str] | None = None) -> int:
         help="Headless branch choice for a scene or sports-day menu",
     )
     parser.add_argument(
+        "--event",
+        type=int,
+        help="Sports-day second-menu choice after --choice 2",
+    )
+    parser.add_argument(
         "--minigame",
         nargs="?",
         const="catalogue",
@@ -1377,6 +1487,7 @@ def main(argv: list[str] | None = None) -> int:
                 args.mash,
                 args.sports,
                 bool(args.headless),
+                args.event,
             )
             session["sports"] = args.sports
         elif args.scene is not None:
@@ -1439,6 +1550,12 @@ def main(argv: list[str] | None = None) -> int:
                 and session["minigame"].get("choice") == 1
             ):
                 play_scavenger_window(session)
+            elif (
+                session["minigame"]["id"] == "sports-day"
+                and session["minigame"].get("choice") == 2
+                and session["minigame"].get("event") == 0
+            ):
+                play_ninin_window(session)
             else:
                 show_minigame_window(session)
     elif args.boot:

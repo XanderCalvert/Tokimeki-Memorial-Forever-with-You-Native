@@ -4,8 +4,9 @@ Confirmed on the local Rev 4 dump: sports-day text lives in
 `TAIIKU/TAI_TX.BIN` and uses the `0x71` choice separator; club practice
 match text lives in `SHIAI/SIAI_TX.BIN`; TwinBee instructions live in
 `BUNKA/TWINBEE.BIN`; `TACO.EXN` holds GAME START, SCORES, and GAME OVER.
-Spoon-relay and scavenger-run physics come from `TAIIKU.EXN`. Other
-race, match, shooter, and stall loops are not Confirmed yet.
+Spoon-relay, scavenger-run, and three-legged physics come from
+`TAIIKU.EXN`. Other race, match, shooter, and stall loops are not
+Confirmed yet.
 """
 from __future__ import annotations
 
@@ -74,7 +75,7 @@ CATALOGUE = (
             "/CDROM/TAIIKU/NININ.BIN",
             "/CDROM/TAIIKU/TAMA.BIN",
         ),
-        "rules": "spoon_and_scavenger",
+        "rules": "spoon_scavenger_ninin",
     },
     {
         "id": "folk-dance",
@@ -294,6 +295,7 @@ def load_sports_day(
     mash_every: int = 8,
     sports: int = taiiku.NEW_GAME_SPORTS,
     run_race: bool = True,
+    event: int | None = None,
 ) -> dict:
     data = image.read_file(SPORTS_DAY_PATH)
     prompt = resolve_bank_string(SPORTS_DAY_SOURCE, data, SPORTS_DAY_PROMPT, dictionary)
@@ -314,6 +316,20 @@ def load_sports_day(
         if choice == 2:
             menu = "b"
             selected = None
+    if event is not None:
+        if choice != 2:
+            raise MinigameError("sports-day --event needs --choice 2")
+        if event < 0 or event >= len(choices_b):
+            raise MinigameError(f"sports-day event out of range: {event}")
+        menu = "b"
+        selected = choices_b[event]
+    played_race = None
+    rules = "spoon_scavenger_ninin"
+    note = (
+        "sports-day menus load from the dump; spoon relay, scavenger, and "
+        "three-legged use TAIIKU physics; ball-roll and the borrow walk "
+        "are not Confirmed"
+    )
     if run_race and choice in (0, 1):
         if choice == 0:
             played_race = taiiku.run_spoon(image, sports=sports, mash_every=mash_every)
@@ -321,28 +337,12 @@ def load_sports_day(
         else:
             played_race = taiiku.run_scavenger(image, sports=sports, mash_every=mash_every)
             rules = "scavenger_run"
-        return {
-            "id": "sports-day",
-            "prompt": prompt,
-            "menu_a": menu_a,
-            "menu_b": menu_b,
-            "choices_a": choices_a,
-            "choices_b": choices_b,
-            "pad": pad,
-            "pad_ask": pad_ask,
-            "ready": ready,
-            "sick": sick,
-            "choice": choice,
-            "selected": selected,
-            "menu": menu,
-            "rules": rules,
-            "overlay": "/CDROM/EXEDIR/TAIIKU.EXN",
-            "overlay_map": "confirmed",
-            "text": SPORTS_DAY_PATH,
-            "note": played_race["note"],
-            "race": played_race,
-        }
-    return {
+        note = played_race["note"]
+    elif run_race and choice == 2 and event == 0:
+        played_race = taiiku.run_ninin(image, sports=sports, mash_every=mash_every)
+        rules = "ninin_run"
+        note = played_race["note"]
+    payload = {
         "id": "sports-day",
         "prompt": prompt,
         "menu_a": menu_a,
@@ -354,18 +354,18 @@ def load_sports_day(
         "ready": ready,
         "sick": sick,
         "choice": choice,
+        "event": event,
         "selected": selected,
         "menu": menu,
-        "rules": "spoon_and_scavenger",
+        "rules": rules,
         "overlay": "/CDROM/EXEDIR/TAIIKU.EXN",
         "overlay_map": "confirmed",
         "text": SPORTS_DAY_PATH,
-        "note": (
-            "sports-day menus load from the dump; spoon relay and scavenger "
-            "run use TAIIKU physics; three-legged, ball-roll, and the borrow "
-            "walk are not Confirmed"
-        ),
+        "note": note,
     }
+    if played_race is not None:
+        payload["race"] = played_race
+    return payload
 
 
 def load_practice_match(
@@ -453,6 +453,7 @@ def load_minigame(
     mash_every: int = 8,
     sports: int = taiiku.NEW_GAME_SPORTS,
     run_race: bool = True,
+    event: int | None = None,
 ) -> dict:
     games = catalogue(image)
     if not name or name == "catalogue":
@@ -460,7 +461,7 @@ def load_minigame(
             "id": "catalogue",
             "games": games,
             "rules": "not_confirmed",
-            "note": "Rev 4 minigame files are on the dump; spoon relay and scavenger can finish",
+            "note": "Rev 4 minigame files are on the dump; spoon relay, scavenger, and three-legged can finish",
         }
     known = {item["id"] for item in games}
     if name not in known:
@@ -473,6 +474,7 @@ def load_minigame(
             mash_every=mash_every,
             sports=sports,
             run_race=run_race,
+            event=event,
         )
     elif name == "practice-match":
         played = load_practice_match(image, dictionary, club)

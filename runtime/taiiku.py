@@ -1,4 +1,4 @@
-"""Rev 4 sports-day scavenger and spoon runs from TAIIKU.EXN.
+"""Rev 4 sports-day scavenger, spoon, and three-legged runs from TAIIKU.EXN.
 
 Confirmed on the local Rev 4 dump: overlays load at 0x80132000.
 `TAIIKU.EXN` reads sports-day text through 0x8018F000, reads the sports
@@ -7,11 +7,14 @@ bit 0x20. Signed 0x8015 offsets place the runner table at 0x80149508
 and the CPU accel, speed, and finish tables in overlay data.
 Spoon relay loads `SPOON.BIN` from LBA `0xB8B7`, uses the same sports
 gain table, pad trigger `0x20`, and finish scroll 1921, and steers with
-held-pad masks `0x5` and `0xA`. The borrow-and-walk stretch before the
-scavenger run is not Confirmed in this host slice.
+held-pad masks `0x5` and `0xA`. Three-legged race loads `NININ.BIN` from
+LBA `0xB7C7`, scales step interval and vmax from the sports stat, and
+reads pad trigger masks `0x5` and `0xA`. The borrow-and-walk stretch
+before the scavenger run is not Confirmed in this host slice.
 """
 from __future__ import annotations
 
+import random
 import struct
 import sys
 from pathlib import Path
@@ -46,6 +49,17 @@ SPOON_POSE_NEUTRAL = 0x8014A7C4
 SPOON_POSE_MASK_A = 0x8014A7D4
 SPOON_POSE_MASK_5 = 0x8014A7E4
 SPOON_LBA = 0xB8B7
+NININ_LBA = 0xB7C7
+NININ_GOAL_ADDR = 0x8014A618
+NININ_CPU_ACCEL_ADDR = 0x8014A628
+NININ_CPU_VMAX_ADDR = 0x8014A634
+NININ_CPU_ADD_ADDR = 0x8014A640
+NININ_CPU_STEP_ADDR = 0x8014A64C
+NININ_CPU_RAND_ADDR = 0x8014A658
+NININ_SPEED_FLOOR = -0x4000
+NININ_CPU_IDLE_ACCEL = -1280
+NININ_RECOVER = 30
+NININ_START_WAIT = 50
 PAD_MASK_5 = 0x5
 PAD_MASK_A = 0xA
 SPOON_STABLE = 3
@@ -103,6 +117,25 @@ def read_halfs(data: bytes, address: int, count: int) -> list[int]:
     return [struct.unpack_from("<h", data, offset + index * 2)[0] for index in range(count)]
 
 
+def ninin_gain(sports: int, flags: int = 0, partner: int = 0) -> tuple[int, int, int]:
+    bits = flags & 0xF
+    if (bits & 1) == 0 and (bits & 2):
+        sports = sports >> 1
+    if sports >= 180:
+        step, vmax = 6, 0x00020000
+    elif sports >= 100:
+        step, vmax = 7, 0x0001E000
+    elif sports >= 65:
+        step, vmax = 8, 0x0001C000
+    elif sports >= 30:
+        step, vmax = 9, 0x0001A000
+    else:
+        step, vmax = 10, 0x00018000
+    if partner:
+        vmax -= 0x2000
+    return step, vmax >> 3, vmax
+
+
 def kari_gain(sports: int) -> tuple[int, int]:
     if sports >= 160:
         return 640, 0x00020000
@@ -137,6 +170,14 @@ def load_overlay(image: disc.DiscImage) -> bytes:
         raise TaiikuError("TAIIKU spoon sports-stat read missing")
     if struct.unpack_from("<I", data, 0x14D48)[0] != 0x3043000A:
         raise TaiikuError("TAIIKU spoon pad mask missing")
+    if struct.unpack_from("<I", data, 0x10A94)[0] != 0x240400A1:
+        raise TaiikuError("TAIIKU three-legged sector count missing")
+    if struct.unpack_from("<I", data, 0x10A9C)[0] != (0x34060000 | NININ_LBA):
+        raise TaiikuError("TAIIKU three-legged LBA missing")
+    if struct.unpack_from("<I", data, 0x119D4)[0] != INIT_WORD:
+        raise TaiikuError("TAIIKU three-legged sports-stat read missing")
+    if struct.unpack_from("<I", data, 0x1223C)[0] != 0x304E0005:
+        raise TaiikuError("TAIIKU three-legged pad mask missing")
     return data
 
 
@@ -673,3 +714,390 @@ def run_spoon(
     if not race.finished:
         result["note"] = "spoon run reached the host frame cap before the dump finish check"
     return result
+
+
+class NininCpu:
+    def __init__(self, lane: int) -> None:
+        self.lane = lane
+        self.state = 0
+        self.ready = 0
+        self.step_timer = 0
+        self.accel = 0
+        self.speed = 0
+        self.speed_cnt = 0
+        self.pos = (8 * (lane + 1)) << 16
+        self.recover = 0
+        self.active = 1
+        self.goal = 0
+        self.remain_y = 0
+
+    @property
+    def y(self) -> int:
+        return high_half(self.pos)
+
+
+class NininRace:
+    def __init__(
+        self,
+        overlay: bytes,
+        sports: int = NEW_GAME_SPORTS,
+        flags: int = 0,
+        partner: int = 0,
+        seed: int = 1,
+    ) -> None:
+        self.overlay = overlay
+        self.sports = sports
+        self.partner = partner
+        self.rng = random.Random(seed)
+        self.step_need, self.gain, self.vmax = ninin_gain(sports, flags, partner)
+        self.goal_tbl = read_halfs(overlay, NININ_GOAL_ADDR, 4)
+        self.cpu_accel = read_words(overlay, NININ_CPU_ACCEL_ADDR, 3)
+        self.cpu_vmax = read_words(overlay, NININ_CPU_VMAX_ADDR, 3)
+        self.cpu_add = read_words(overlay, NININ_CPU_ADD_ADDR, 3)
+        self.cpu_step = read_words(overlay, NININ_CPU_STEP_ADDR, 3)
+        self.cpu_rand = read_halfs(overlay, NININ_CPU_RAND_ADDR, 3)
+        self.remain = [0x007E0000, 0x007F0000, 0x007D0000]
+        self.cpus = [NininCpu(lane) for lane in range(3)]
+        self.state = 0
+        self.ready = 0
+        self.step_timer = 0
+        self.accel = 0
+        self.speed = 0
+        self.speed_cnt = 0
+        self.pos = START_Y << 16
+        self.wait_cnt = 0
+        self.pair_cnt = 0
+        self.window = 1
+        self.first = 0
+        self.sprite = 45 if partner == 0 else 57
+        self.scroll_cnt = 0
+        self.scrv = 0
+        self.scroll = 0
+        self.rank = [0, 0, 0, 0]
+        self.frames = 0
+        self.finished = False
+        self.finish_x = [0, 0, 0, 0]
+        self._publish()
+
+    @property
+    def y(self) -> int:
+        return high_half(self.pos)
+
+    @y.setter
+    def y(self, value: int) -> None:
+        self.pos = with_high_half(self.pos, value)
+
+    @property
+    def scrl_hi(self) -> int:
+        return high_half(self.scroll)
+
+    def _publish(self) -> None:
+        scroll = self.scrl_hi
+        self.finish_x = [value - scroll - 160 for value in self.goal_tbl]
+
+    def count_inc(self) -> None:
+        self.step_timer += 1
+        self.speed_cnt += 1
+        self.pair_cnt = (self.pair_cnt + 1) & 0xFFFF
+        self.wait_cnt = (self.wait_cnt + 1) & 0xFFFF
+        self.scroll_cnt = (self.scroll_cnt + 1) & 0xFF
+        for cpu in self.cpus:
+            cpu.step_timer += 1
+            cpu.speed_cnt += 1
+            cpu.recover = (cpu.recover + 1) & 0xFFFF
+
+    def player_accel(self) -> None:
+        self.accel = self.gain if self.window else -self.gain
+
+    def player_speed(self) -> None:
+        if self.speed_cnt < SPEED_WINDOW:
+            return
+        speed = self.speed + self.accel
+        if speed < NININ_SPEED_FLOOR:
+            speed = NININ_SPEED_FLOOR
+        self.speed = speed
+        if self.vmax < speed:
+            self.speed = self.vmax
+        self.speed_cnt = 0
+
+    def player_pos(self) -> None:
+        if self.accel < 0 or self.scrl_hi == 0:
+            if self.scrv != 0:
+                self.pos -= self.scrv
+        else:
+            self.pos += self.vmax >> 2
+        y = self.y
+        if y >= Y_MAX + 1:
+            y = Y_MAX
+        if y < START_Y + 1:
+            y = Y_MIN
+        self.y = y
+
+    def step_advance(self) -> None:
+        if not (self.step_need < self.step_timer):
+            return
+        if self.window == 0:
+            return
+        if self.state < 9:
+            state = self.state + 1
+        else:
+            state = 2
+        self.step_timer = 0
+        self.state = state
+        if state == 6:
+            self.ready = 1
+            self.sprite = 46
+
+    def _complete_pair(self) -> None:
+        self.window = 0
+        self.pair_cnt = 0
+        self.ready = 0
+        self.speed = 0
+        self.first = 0
+        self.sprite = 17 if self.partner else 16
+
+    def _miss_pair(self) -> None:
+        self.first = 0
+        self.window = 0
+        self.pair_cnt = 0
+        self.ready = 0
+        self.speed = 0
+        self.sprite = 15 if self.partner else 6
+
+    def pad_input(self, pad_trig: int) -> None:
+        state = self.state
+        if 2 <= state < 6:
+            if pad_trig & PAD_MASK_5:
+                self.first = 1
+            if (pad_trig & PAD_MASK_A) and self.window:
+                self._complete_pair()
+        elif 6 <= state < 10:
+            if pad_trig & PAD_MASK_A:
+                self.first = 1
+            if (pad_trig & PAD_MASK_5) and self.window:
+                self._complete_pair()
+        if (
+            self.step_timer == 0
+            and state in (5, 9)
+            and self.ready == 1
+            and self.first == 0
+            and self.window
+        ):
+            self._miss_pair()
+        if self.window:
+            return
+        if self.pair_cnt < NININ_RECOVER:
+            return
+        self.first = 0
+        self.window = 1
+        self.wait_cnt = 0
+        self.state = 0
+        self.sprite = 57 if self.partner else 45
+
+    def scroll_step(self) -> None:
+        if self.scroll_cnt >= SPEED_WINDOW:
+            self.scrv += self.accel
+            self.scroll_cnt = 0
+        if self.vmax < self.scrv:
+            self.scrv = self.vmax
+        if self.scrv < 0:
+            self.scrv = 0
+        if self.sprite in (45, 57):
+            self.scrv = 0
+        self.scroll += self.scrv
+
+    def cpu_accel_set(self) -> None:
+        for index, cpu in enumerate(self.cpus):
+            cpu.accel = self.cpu_accel[index] if cpu.active else NININ_CPU_IDLE_ACCEL
+
+    def cpu_speed(self) -> None:
+        for index, cpu in enumerate(self.cpus):
+            if cpu.speed_cnt < SPEED_WINDOW:
+                continue
+            speed = cpu.speed + cpu.accel
+            if speed < 0:
+                speed = 0
+            cpu.speed = speed
+            if self.cpu_vmax[index] < speed:
+                cpu.speed = self.cpu_vmax[index]
+            cpu.speed_cnt = 0
+
+    def cpu_pos(self) -> None:
+        self._publish()
+        for index, cpu in enumerate(self.cpus):
+            cpu.pos += cpu.speed
+            if self.remain[index] > 0:
+                cpu.pos += self.cpu_add[index]
+                self.remain[index] -= self.cpu_add[index]
+            sprite_y = cpu.y - self.scrl_hi - 160
+            reach = self.finish_x[0] + index * 8 + 8
+            if reach < sprite_y - 96 and cpu.goal == 0:
+                slot = 0
+                while slot < 4 and self.rank[slot] != 0:
+                    slot += 1
+                if slot < 4:
+                    self.rank[slot] = index + 2
+                cpu.goal = 1
+            cpu.remain_y = sprite_y
+
+    def cpu_anim(self) -> None:
+        for index, cpu in enumerate(self.cpus):
+            if not (self.cpu_step[index] < cpu.step_timer):
+                if cpu.state == 6:
+                    cpu.ready = 1
+                continue
+            if cpu.active != 1:
+                if cpu.state == 6:
+                    cpu.ready = 1
+                continue
+            if cpu.state < 9:
+                cpu.state += 1
+            else:
+                cpu.state = 2
+            cpu.step_timer = 0
+            if cpu.state == 6:
+                cpu.ready = 1
+
+    def cpu_stumble(self) -> None:
+        for index, cpu in enumerate(self.cpus):
+            if cpu.step_timer != 0:
+                continue
+            if cpu.state not in (2, 6):
+                continue
+            if cpu.active != 1:
+                continue
+            if (self.rng.randrange(0x8000) & 0xFF) <= self.cpu_rand[index]:
+                continue
+            if cpu.ready != 1:
+                continue
+            cpu.active = 0
+            cpu.recover = 0
+            cpu.speed = 0
+        for cpu in self.cpus:
+            if cpu.active:
+                continue
+            if cpu.recover < NININ_RECOVER:
+                continue
+            cpu.active = 1
+            cpu.recover = 0
+            cpu.state = 0
+            cpu.ready = 0
+
+    def _next_cpu(self) -> int:
+        best = 0
+        best_y = None
+        for index, cpu in enumerate(self.cpus):
+            y = -3840 if cpu.goal else cpu.y
+            if best_y is None or y > best_y:
+                best = index
+                best_y = y
+        self.cpus[best].goal = 1
+        return best + 2
+
+    def goal_check(self) -> bool:
+        self._publish()
+        if self.y + FINISH_SLACK < self.finish_x[0]:
+            return False
+        slot = 0
+        while slot < 4 and self.rank[slot] != 0:
+            slot += 1
+        if slot < 4:
+            self.rank[slot] = 1
+            slot += 1
+        while slot < 4:
+            self.rank[slot] = self._next_cpu()
+            slot += 1
+        self.finished = True
+        return True
+
+    def tick(self, pad_trig: int = 0) -> dict:
+        if self.finished:
+            return self.snapshot()
+        self.frames += 1
+        self.count_inc()
+        if self.sprite in (45, 57):
+            if self.wait_cnt >= NININ_START_WAIT:
+                self.sprite = 47
+        else:
+            self.player_accel()
+            self.player_speed()
+            self.player_pos()
+            self.step_advance()
+            self.pad_input(pad_trig)
+        self.cpu_accel_set()
+        self.cpu_speed()
+        self.cpu_pos()
+        self.cpu_anim()
+        self.cpu_stumble()
+        self.scroll_step()
+        self.goal_check()
+        return self.snapshot()
+
+    def snapshot(self) -> dict:
+        return {
+            "frames": self.frames,
+            "finished": self.finished,
+            "sports": self.sports,
+            "gain": self.gain,
+            "vmax": self.vmax,
+            "step": self.step_need,
+            "player_y": self.y,
+            "player_speed": self.speed,
+            "scroll": self.scrl_hi,
+            "finish_x": self.finish_x[0],
+            "rank": list(self.rank),
+            "cpu_y": [cpu.y for cpu in self.cpus],
+            "state": self.state,
+            "window": self.window,
+            "goal_scroll": self.goal_tbl[0],
+        }
+
+
+def ninin_auto_pad(race: NininRace) -> int:
+    if not race.window:
+        return 0
+    if race.state == 4:
+        return PAD_MASK_5 | PAD_MASK_A
+    if race.state == 8:
+        return PAD_MASK_5 | PAD_MASK_A
+    return 0
+
+
+def run_ninin(
+    image: disc.DiscImage,
+    sports: int = NEW_GAME_SPORTS,
+    mash_every: int = 8,
+    max_frames: int = MAX_FRAMES,
+    seed: int = 1,
+    auto: bool = True,
+) -> dict:
+    overlay = load_overlay(image)
+    race = NininRace(overlay, sports, seed=seed)
+    pulses = 0
+    while not race.finished and race.frames < max_frames:
+        pad = 0
+        if auto:
+            pad = ninin_auto_pad(race)
+        elif mash_every > 0 and race.frames % mash_every == 0:
+            pad = PAD_MASK_5 | PAD_MASK_A
+        if pad:
+            pulses += 1
+        race.tick(pad)
+    result = race.snapshot()
+    result["mash_every"] = mash_every
+    result["mash_pulses"] = pulses
+    result["overlay"] = OVERLAY_PATH
+    result["cpu_accel"] = list(race.cpu_accel)
+    result["cpu_vmax"] = list(race.cpu_vmax)
+    result["cpu_add"] = list(race.cpu_add)
+    result["cpu_step"] = list(race.cpu_step)
+    result["goal_tbl"] = list(race.goal_tbl)
+    result["rules"] = "ninin_run"
+    result["note"] = (
+        "three-legged run uses dump TAIIKU physics; pad masks 0x5 and 0xA "
+        "match the alternating steps"
+    )
+    if not race.finished:
+        result["note"] = "three-legged run reached the host frame cap before the dump finish check"
+    return result
+

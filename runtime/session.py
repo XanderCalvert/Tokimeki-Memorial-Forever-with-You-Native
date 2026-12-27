@@ -212,6 +212,7 @@ def load_minigame(
     mash_every: int = 8,
     sports: int = taiiku_mod.NEW_GAME_SPORTS,
     run_race: bool = True,
+    event: int | None = None,
 ) -> dict:
     dump_path = Path(dump_path)
     dict_path = DEFAULT_DICT if dict_path is None else Path(dict_path)
@@ -228,6 +229,7 @@ def load_minigame(
             mash_every=mash_every,
             sports=sports,
             run_race=run_race,
+            event=event,
         )
     after = dump_hashes(dump_path)
     if before != after:
