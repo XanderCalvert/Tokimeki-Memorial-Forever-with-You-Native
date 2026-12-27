@@ -119,13 +119,15 @@ interval and vmax from the sports stat, and reads pad trigger masks
 `abs(dx) + (abs(dy) >> 2) <= 32` succeeds. Sports 40 uses vmax
 `0x10000`. The course finishes when world state 6 sees halved
 distance high `>= 256`. `--minigame sports-day --choice 0` plays
-spoon relay, `--choice 1` plays the scavenger run, `--choice 2
+spoon relay, `--choice 1` plays the scavenger borrow walk and run, `--choice 2
 --event 0` plays three-legged, and `--choice 2 --event 1` plays
 ball rolling. Overlay mapping for BUNKASAI and EN_NICHI is Highly
 likely from the dump directory names. Practice match overlay
-identity is not Confirmed. Partner balls, the scavenger borrow walk,
-match, shooter, folk dance, fortune, goldfish, shooting-gallery, and
-RPG battle loops are not Confirmed. The dump stays unchanged.
+identity is not Confirmed. The scavenger borrow walk uses dump EXE
+steps, pickup slots, and pad trigger `0x20`. Partner balls, the
+scavenger 2710 intro, the 2F00 return stretch, match, shooter, folk
+dance, fortune, goldfish, shooting-gallery, and RPG battle loops are
+not Confirmed. The dump stays unchanged.
 
 ## First proof
 
