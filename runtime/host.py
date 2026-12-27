@@ -328,7 +328,7 @@ def show_minigame_window(session: dict) -> None:
     buttons.pack(fill=tk.X, pady=(8, 0))
     note = ttk.Label(
         frame,
-        text="Dump minigame text. Spoon relay, scavenger hunt, and three-legged run dump TAIIKU loops.",
+        text="Dump minigame text. Spoon relay, scavenger hunt, three-legged, and ball rolling run dump TAIIKU loops.",
     )
     note.pack(anchor=tk.W, pady=(8, 0))
     ttk.Button(frame, text="Close", command=root.destroy).pack(anchor=tk.E, pady=(8, 0))
@@ -426,6 +426,9 @@ def show_minigame_window(session: dict) -> None:
         session["minigame"] = loaded["minigame"]
         if event == 0:
             play_ninin_window(session)
+            return
+        if event == 1:
+            play_tama_window(session)
             return
         render(session["minigame"])
 
@@ -663,6 +666,135 @@ def play_ninin_window(session: dict) -> None:
         draw()
         if snap["finished"]:
             status.configure(text=status.cget("text") + "  finished")
+            return
+        held["after"] = root.after(16, step)
+
+    def close_race() -> None:
+        if held["after"] is not None:
+            root.after_cancel(held["after"])
+        root.destroy()
+
+    root.protocol("WM_DELETE_WINDOW", close_race)
+    step()
+    root.mainloop()
+
+
+def play_tama_window(session: dict) -> None:
+    import tkinter as tk
+    from tkinter import ttk
+
+    dump_path = Path(session["dump"])
+    with disc.DiscImage.open(dump_path) as image:
+        overlay = taiiku_mod.load_overlay(image)
+        table = taiiku_mod.load_rsin_table(image)
+    race = taiiku_mod.TamaRace(
+        overlay,
+        table,
+        session.get("sports", taiiku_mod.NEW_GAME_SPORTS),
+    )
+    root = tk.Tk()
+    root.title("Tokimeki Memorial: Forever with You — Native")
+    root.geometry("720x420+40+40")
+    root.lift()
+    frame = ttk.Frame(root, padding=16)
+    frame.pack(fill=tk.BOTH, expand=True)
+    status = ttk.Label(frame, text="", justify=tk.LEFT)
+    status.pack(anchor=tk.W)
+    canvas = tk.Canvas(frame, width=640, height=240, bg="#204020", highlightthickness=0)
+    canvas.pack(pady=(8, 8))
+    ttk.Label(
+        frame,
+        text="Walk with the arrows. Mash Space for pad bit 0x20 when you are close to the ball.",
+    ).pack(anchor=tk.W)
+    ttk.Button(frame, text="Close", command=root.destroy).pack(anchor=tk.E, pady=(8, 0))
+    held = {
+        "space": False,
+        "left": False,
+        "right": False,
+        "up": False,
+        "down": False,
+        "after": None,
+    }
+
+    def press_space(_event=None) -> None:
+        held["space"] = True
+
+    def release_space(_event=None) -> None:
+        held["space"] = False
+
+    def press_left(_event=None) -> None:
+        held["left"] = True
+
+    def release_left(_event=None) -> None:
+        held["left"] = False
+
+    def press_right(_event=None) -> None:
+        held["right"] = True
+
+    def release_right(_event=None) -> None:
+        held["right"] = False
+
+    def press_up(_event=None) -> None:
+        held["up"] = True
+
+    def release_up(_event=None) -> None:
+        held["up"] = False
+
+    def press_down(_event=None) -> None:
+        held["down"] = True
+
+    def release_down(_event=None) -> None:
+        held["down"] = False
+
+    root.bind("<KeyPress-space>", press_space)
+    root.bind("<KeyRelease-space>", release_space)
+    root.bind("<KeyPress-Left>", press_left)
+    root.bind("<KeyRelease-Left>", release_left)
+    root.bind("<KeyPress-Right>", press_right)
+    root.bind("<KeyRelease-Right>", release_right)
+    root.bind("<KeyPress-Up>", press_up)
+    root.bind("<KeyRelease-Up>", release_up)
+    root.bind("<KeyPress-Down>", press_down)
+    root.bind("<KeyRelease-Down>", release_down)
+    root.focus_force()
+
+    def draw() -> None:
+        canvas.delete("all")
+        canvas.create_rectangle(20, 20, 620, 220, fill="#2f5d2f", outline="")
+        ball_x = 320 + (race.ball_x >> 3)
+        ball_y = 120 - (race.ball_y >> 3)
+        player_x = 320 + race.player_x
+        player_y = 120 - race.player_y
+        canvas.create_oval(ball_x - 10, ball_y - 10, ball_x + 10, ball_y + 10, fill="#d0d0d0")
+        canvas.create_oval(player_x - 8, player_y - 8, player_x + 8, player_y + 8, fill="#f2d16b")
+        progress = min(600, max(0, race.y))
+        canvas.create_rectangle(20, 226, 20 + progress, 236, fill="#f2d16b", outline="")
+
+    def step() -> None:
+        pad_held = 0
+        if held["left"]:
+            pad_held |= taiiku_mod.PAD_LEFT
+        if held["right"]:
+            pad_held |= taiiku_mod.PAD_RIGHT
+        if held["up"]:
+            pad_held |= taiiku_mod.PAD_UP
+        if held["down"]:
+            pad_held |= taiiku_mod.PAD_DOWN
+        pad_trig = taiiku_mod.PAD_ACTION if held["space"] else 0
+        snap = race.tick(pad_held, pad_trig)
+        status.configure(
+            text=(
+                f"Ball rolling  frame {snap['frames']}  dist {snap['scroll']}  "
+                f"world {snap['world']}  ball {snap['ball_y']},{snap['ball_x']}  "
+                f"player {snap['player_y']},{snap['player_x']}"
+            )
+        )
+        draw()
+        if snap["finished"]:
+            status.configure(text=status.cget("text") + "  finished")
+            return
+        if snap["rail"]:
+            status.configure(text=status.cget("text") + "  rail")
             return
         held["after"] = root.after(16, step)
 
@@ -1556,6 +1688,12 @@ def main(argv: list[str] | None = None) -> int:
                 and session["minigame"].get("event") == 0
             ):
                 play_ninin_window(session)
+            elif (
+                session["minigame"]["id"] == "sports-day"
+                and session["minigame"].get("choice") == 2
+                and session["minigame"].get("event") == 1
+            ):
+                play_tama_window(session)
             else:
                 show_minigame_window(session)
     elif args.boot:

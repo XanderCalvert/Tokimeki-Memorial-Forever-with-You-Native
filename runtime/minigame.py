@@ -4,7 +4,7 @@ Confirmed on the local Rev 4 dump: sports-day text lives in
 `TAIIKU/TAI_TX.BIN` and uses the `0x71` choice separator; club practice
 match text lives in `SHIAI/SIAI_TX.BIN`; TwinBee instructions live in
 `BUNKA/TWINBEE.BIN`; `TACO.EXN` holds GAME START, SCORES, and GAME OVER.
-Spoon-relay, scavenger-run, and three-legged physics come from
+Spoon-relay, scavenger-run, three-legged, and ball-roll physics come from
 `TAIIKU.EXN`. Other race, match, shooter, and stall loops are not
 Confirmed yet.
 """
@@ -75,7 +75,7 @@ CATALOGUE = (
             "/CDROM/TAIIKU/NININ.BIN",
             "/CDROM/TAIIKU/TAMA.BIN",
         ),
-        "rules": "spoon_scavenger_ninin",
+        "rules": "spoon_scavenger_ninin_tama",
     },
     {
         "id": "folk-dance",
@@ -324,11 +324,11 @@ def load_sports_day(
         menu = "b"
         selected = choices_b[event]
     played_race = None
-    rules = "spoon_scavenger_ninin"
+    rules = "spoon_scavenger_ninin_tama"
     note = (
-        "sports-day menus load from the dump; spoon relay, scavenger, and "
-        "three-legged use TAIIKU physics; ball-roll and the borrow walk "
-        "are not Confirmed"
+        "sports-day menus load from the dump; spoon relay, scavenger, "
+        "three-legged, and ball rolling use TAIIKU physics; the borrow walk "
+        "is not Confirmed"
     )
     if run_race and choice in (0, 1):
         if choice == 0:
@@ -341,6 +341,10 @@ def load_sports_day(
     elif run_race and choice == 2 and event == 0:
         played_race = taiiku.run_ninin(image, sports=sports, mash_every=mash_every)
         rules = "ninin_run"
+        note = played_race["note"]
+    elif run_race and choice == 2 and event == 1:
+        played_race = taiiku.run_tama(image, sports=sports, mash_every=mash_every)
+        rules = "tama_run"
         note = played_race["note"]
     payload = {
         "id": "sports-day",
@@ -461,7 +465,7 @@ def load_minigame(
             "id": "catalogue",
             "games": games,
             "rules": "not_confirmed",
-            "note": "Rev 4 minigame files are on the dump; spoon relay, scavenger, and three-legged can finish",
+            "note": "Rev 4 minigame files are on the dump; spoon relay, scavenger, three-legged, and ball rolling can finish",
         }
     known = {item["id"] for item in games}
     if name not in known:

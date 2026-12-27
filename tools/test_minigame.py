@@ -1,5 +1,6 @@
 import hashlib
 import io
+import struct
 import sys
 import tempfile
 import unittest
@@ -61,7 +62,7 @@ class Rev4MinigameTests(unittest.TestCase):
             ],
         )
         sports = next(game for game in games if game["id"] == "sports-day")
-        self.assertEqual(sports["rules"], "spoon_scavenger_ninin")
+        self.assertEqual(sports["rules"], "spoon_scavenger_ninin_tama")
         self.assertEqual(sports["overlay_map"], "confirmed")
         self.assertTrue(
             all(
@@ -281,6 +282,61 @@ class Rev4MinigameTests(unittest.TestCase):
         output = buffer.getvalue()
         self.assertIn("minigame_selected: Three-legged race", output)
         self.assertIn("minigame_rules: ninin_run", output)
+        self.assertIn("minigame_race_finished: yes", output)
+        self.assertIn("dump_unchanged: yes", output)
+        self.assertEqual(sha1_file(track1), before)
+
+    @unittest.skipUnless(REV4_CUE.exists(), "local Rev 4 dump is not present")
+    def test_tama_tables_and_steer_finish(self) -> None:
+        with disc.DiscImage.open(REV4_CUE) as image:
+            overlay = taiiku.load_overlay(image)
+            table = taiiku.load_rsin_table(image)
+            played = taiiku.run_tama(image)
+            idle = taiiku.run_tama(image, mash_every=0, max_frames=400, auto=False)
+            chosen = minigame.load_sports_day(
+                image,
+                serifu.load_dictionary(ROOT / "translations" / "en-GB"),
+                2,
+                event=1,
+            )
+        self.assertEqual(taiiku.tama_vmax(40), 0x10000)
+        self.assertEqual(table[0], 0)
+        self.assertEqual(table[512], 2896)
+        self.assertEqual(table[1024], 4096)
+        self.assertEqual(struct.unpack_from("<I", overlay, 0x6F0C)[0], 0x3406BA1E)
+        self.assertTrue(played["finished"])
+        self.assertIn(1, played["rank"])
+        self.assertFalse(idle["finished"])
+        self.assertEqual(idle["scroll"], 0)
+        self.assertEqual(chosen["selected"], "Ball rolling")
+        self.assertEqual(chosen["rules"], "tama_run")
+        self.assertTrue(chosen["race"]["finished"])
+
+    @unittest.skipUnless(REV4_CUE.exists(), "local Rev 4 dump is not present")
+    def test_host_headless_ball_rolling_leaves_dump_unchanged(self) -> None:
+        track1 = REV4_CUE.with_name(
+            "Tokimeki Memorial - Forever with You (Japan) (Rev 4) (Track 1).bin"
+        )
+        before = sha1_file(track1)
+        buffer = io.StringIO()
+        with redirect_stdout(buffer):
+            code = host.main(
+                [
+                    "--dump",
+                    str(REV4_CUE),
+                    "--minigame",
+                    "sports-day",
+                    "--choice",
+                    "2",
+                    "--event",
+                    "1",
+                    "--headless",
+                ]
+            )
+        self.assertEqual(code, 0)
+        output = buffer.getvalue()
+        self.assertIn("minigame_selected: Ball rolling", output)
+        self.assertIn("minigame_rules: tama_run", output)
         self.assertIn("minigame_race_finished: yes", output)
         self.assertIn("dump_unchanged: yes", output)
         self.assertEqual(sha1_file(track1), before)
