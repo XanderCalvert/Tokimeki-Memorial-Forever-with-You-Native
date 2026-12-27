@@ -13,7 +13,10 @@ reads pad trigger masks `0x5` and `0xA`. Ball rolling loads `TAMA.BIN`
 from LBA `0xBA1E`, walks sprite 96 with held d-pad mask `0xF000`, and
 mashes pad trigger `0x20` when the player is close to the ball. The
 scavenger borrow walk uses EXE d-pad steps, pickup grid slots, and
-pad trigger `0x20` after the dump 41-frame gate.
+pad trigger `0x20` after the dump 41-frame gate. The scavenger intro
+mashes until scroll 320, borrow auto-scroll adds `0x18000` until 640,
+and the return stretch mashes until scroll 1025 and the dump finish
+check.
 """
 from __future__ import annotations
 
@@ -205,6 +208,16 @@ def load_overlay(image: disc.DiscImage) -> bytes:
         raise TaiikuError("TAIIKU borrow hold flag missing")
     if struct.unpack_from("<I", data, 0x5738)[0] != 0x2DA10029:
         raise TaiikuError("TAIIKU borrow pickup gate missing")
+    if struct.unpack_from("<I", data, 0x2740)[0] != 0x0C0218B4:
+        raise TaiikuError("TAIIKU scavenger intro fade call missing")
+    if struct.unpack_from("<I", data, 0x2834)[0] != 0x2B010140:
+        raise TaiikuError("TAIIKU scavenger intro scroll gate missing")
+    if struct.unpack_from("<I", data, 0x2B00)[0] != 0x34218000:
+        raise TaiikuError("TAIIKU borrow auto-scroll step missing")
+    if struct.unpack_from("<I", data, 0x2F88)[0] != 0x29C10401:
+        raise TaiikuError("TAIIKU scavenger return scroll gate missing")
+    if struct.unpack_from("<I", data, 0x3084)[0] != 0x0C021894:
+        raise TaiikuError("TAIIKU scavenger return fade call missing")
     return data
 
 
@@ -415,6 +428,27 @@ class KariRace:
         self.goal_check()
         return self.snapshot()
 
+    def tick_borrow_scroll(self) -> None:
+        self.frames += 1
+        self.count_inc()
+        self.cpu_accel_set()
+        self.cpu_speed()
+        self.cpu_pos()
+        self.scroll = (self.scroll + BORROW_SCROLL_STEP) & 0xFFFFFFFF
+        player = self.runners[0]
+        player.y = player.y - 1
+        if player.y < -175:
+            player.y = -176
+        self._publish_finish()
+
+    def tick_borrow_hold(self) -> None:
+        self.frames += 1
+        self.count_inc()
+        self.cpu_accel_set()
+        self.cpu_speed()
+        self.cpu_pos()
+        self._publish_finish()
+
     def snapshot(self) -> dict:
         return {
             "frames": self.frames,
@@ -601,6 +635,146 @@ def run_borrow(
     return result
 
 
+INTRO_SCROLL_GATE = 320
+RETURN_SCROLL_GATE = 1025
+INTRO_WAIT = 91
+FADE_IN_STEP = 4
+FADE_IN_GATE = 126
+FADE_IN_DONE = 128
+FADE_OUT_GATE = 3
+
+
+class ExeFade:
+    def __init__(self) -> None:
+        self.clock = 0
+        self.mark = 0
+        self.fade = 0
+
+    def elapsed(self) -> int:
+        return self.clock - self.mark
+
+    def reset(self) -> None:
+        self.mark = self.clock
+
+    def fade_in(self) -> int:
+        if self.elapsed() == 0:
+            return 0
+        if self.fade < FADE_IN_GATE:
+            self.fade = (self.fade + FADE_IN_STEP) & 0xFF
+            self.reset()
+            return 0
+        self.fade = FADE_IN_DONE
+        return 1
+
+    def fade_out(self) -> int:
+        if self.elapsed() == 0:
+            return 0
+        if self.fade < FADE_OUT_GATE:
+            self.fade = 0
+            return 1
+        self.fade = (self.fade - FADE_IN_STEP) & 0xFF
+        self.reset()
+        return 0
+
+
+class KariHunt:
+    def __init__(
+        self,
+        overlay: bytes,
+        sports: int = NEW_GAME_SPORTS,
+        seed: int = 1,
+    ) -> None:
+        self.race = KariRace(overlay, sports)
+        self.borrow = KariBorrow(seed)
+        self.fade = ExeFade()
+        self.fade.reset()
+        self.phase = "fade_in"
+        self.intro_state = 0
+        self.return_state = 0
+        self.frames = 0
+        self.finished = False
+        self.intro_finished = False
+        self.borrow_finished = False
+        self.return_finished = False
+
+    def tick(self, held: int = 0, trig: int = 0, pad: int = 0) -> dict:
+        if self.finished:
+            return self.snapshot()
+        self.frames += 1
+        self.fade.clock += 1
+        if self.phase == "fade_in":
+            if self.fade.fade_in():
+                self.fade.reset()
+                self.phase = "wait91"
+            return self.snapshot()
+        if self.phase == "wait91":
+            if self.fade.elapsed() >= INTRO_WAIT:
+                self.phase = "intro_run"
+            return self.snapshot()
+        if self.phase == "intro_run":
+            self.race.tick(pad)
+            if self.race.scrl_hi >= INTRO_SCROLL_GATE:
+                self.intro_finished = True
+                self.borrow.scroll = self.race.scroll
+                self.phase = "borrow"
+            return self.snapshot()
+        if self.phase == "borrow":
+            self._tick_borrow(held, trig)
+            return self.snapshot()
+        if self.phase == "return_run":
+            self.race.tick(pad)
+            if self.return_state == 0 and self.race.scrl_hi >= RETURN_SCROLL_GATE:
+                self.return_state = 1
+            if self.return_state == 1 and self.race.finished:
+                self.return_state = 2
+                self.fade.reset()
+                self.phase = "fade_out"
+            return self.snapshot()
+        if self.fade.fade_out():
+            self.return_finished = True
+            self.finished = True
+        return self.snapshot()
+
+    def _tick_borrow(self, held: int, trig: int) -> None:
+        if self.borrow.state == 0:
+            self.race.tick_borrow_scroll()
+            self.borrow.scroll = self.race.scroll
+            self.borrow.frames += 1
+            self.borrow.pickup_timer = (self.borrow.pickup_timer + 1) & 0xFF
+            if self.race.scrl_hi >= BORROW_SCROLL_GATE:
+                self.borrow.state = 1
+            return
+        self.race.tick_borrow_hold()
+        self.borrow.scroll = self.race.scroll
+        self.borrow.tick(held, trig)
+        if self.borrow.finished:
+            self.borrow_finished = True
+            self.phase = "return_run"
+
+    def snapshot(self) -> dict:
+        race = self.race.snapshot()
+        borrow = self.borrow.snapshot()
+        race.update(
+            {
+                "frames": self.frames,
+                "finished": self.finished,
+                "phase": self.phase,
+                "intro_state": self.intro_state,
+                "return_state": self.return_state,
+                "intro_finished": self.intro_finished,
+                "borrow_finished": self.borrow_finished,
+                "return_finished": self.return_finished,
+                "borrow_frames": borrow["frames"],
+                "borrow_target": borrow["target"],
+                "borrow_state": borrow["state"],
+                "player_x": borrow["player_x"],
+                "player_y_walk": borrow["player_y"],
+                "fade": self.fade.fade,
+            }
+        )
+        return race
+
+
 def run_scavenger(
     image: disc.DiscImage,
     sports: int = NEW_GAME_SPORTS,
@@ -609,46 +783,38 @@ def run_scavenger(
     auto_borrow: bool = True,
 ) -> dict:
     overlay = load_overlay(image)
-    borrow = KariBorrow()
-    borrow_frames = 0
-    while not borrow.finished and borrow_frames < max_frames:
+    hunt = KariHunt(overlay, sports)
+    mash_pulses = 0
+    while not hunt.finished and hunt.frames < max_frames:
         held = 0
         trig = 0
-        if auto_borrow:
-            held, trig = kari_borrow_auto_pad(borrow)
-        borrow.tick(held, trig)
-        borrow_frames += 1
-    race = KariRace(overlay, sports)
-    held = 0
-    if borrow.finished:
-        while not race.finished and race.frames < max_frames:
-            pad = 0
-            if mash_every > 0 and race.frames % mash_every == 0:
+        pad = 0
+        if hunt.phase == "borrow" and auto_borrow:
+            held, trig = kari_borrow_auto_pad(hunt.borrow)
+        elif hunt.phase in ("intro_run", "return_run") and mash_every > 0:
+            if hunt.race.frames % mash_every == 0:
                 pad = PAD_ACTION
-                held += 1
-            race.tick(pad)
-    result = race.snapshot()
+                mash_pulses += 1
+        hunt.tick(held, trig, pad)
+    result = hunt.snapshot()
     result["mash_every"] = mash_every
-    result["mash_pulses"] = held
+    result["mash_pulses"] = mash_pulses
     result["overlay"] = OVERLAY_PATH
-    result["cpu_accel"] = list(race.cpu_accel)
-    result["cpu_vmax"] = list(race.cpu_vmax)
-    result["cpu_thresh"] = list(race.cpu_thresh)
-    result["goal_tbl"] = list(race.goal_tbl)
-    result["borrow_frames"] = borrow.frames
-    result["borrow_target"] = borrow.target
-    result["borrow_finished"] = borrow.finished
-    result["frames"] = borrow.frames + race.frames
-    result["finished"] = borrow.finished and race.finished
-    result["rules"] = "scavenger_borrow_run"
+    result["cpu_accel"] = list(hunt.race.cpu_accel)
+    result["cpu_vmax"] = list(hunt.race.cpu_vmax)
+    result["cpu_thresh"] = list(hunt.race.cpu_thresh)
+    result["goal_tbl"] = list(hunt.race.goal_tbl)
+    result["rules"] = "scavenger_intro_borrow_return"
     result["note"] = (
-        "scavenger borrow walk and mash run use dump TAIIKU physics; "
-        "the 2710 intro and 2F00 return stretch are not Confirmed in this slice"
+        "scavenger intro, borrow walk, and return stretch use dump TAIIKU "
+        "physics; target choice uses a host RNG seed"
     )
-    if not borrow.finished:
+    if not hunt.intro_finished:
+        result["note"] = "scavenger intro reached the host frame cap before scroll 320"
+    elif not hunt.borrow_finished:
         result["note"] = "scavenger borrow reached the host frame cap before the dump finish check"
-    elif not race.finished:
-        result["note"] = "scavenger run reached the host frame cap before the dump finish check"
+    elif not hunt.finished:
+        result["note"] = "scavenger return reached the host frame cap before the dump finish check"
     return result
 
 

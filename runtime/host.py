@@ -301,6 +301,14 @@ def format_minigame(session: dict) -> str:
                 )
                 lines.append(f"minigame_borrow_frames: {race['borrow_frames']}")
                 lines.append(f"minigame_borrow_target: {race['borrow_target']}")
+            if "intro_finished" in race:
+                lines.append(
+                    f"minigame_intro_finished: {'yes' if race['intro_finished'] else 'no'}"
+                )
+            if "return_finished" in race:
+                lines.append(
+                    f"minigame_return_finished: {'yes' if race['return_finished'] else 'no'}"
+                )
     for line in played.get("lines") or []:
         lines.append(
             f"minigame_line: {line['id']} language={line['language']} {line['text']}"
@@ -449,8 +457,9 @@ def play_scavenger_window(session: dict) -> None:
     dump_path = Path(session["dump"])
     with disc.DiscImage.open(dump_path) as image:
         overlay = taiiku_mod.load_overlay(image)
-    borrow = taiiku_mod.KariBorrow()
-    race = taiiku_mod.KariRace(overlay, session.get("sports", taiiku_mod.NEW_GAME_SPORTS))
+    hunt = taiiku_mod.KariHunt(overlay, session.get("sports", taiiku_mod.NEW_GAME_SPORTS))
+    borrow = hunt.borrow
+    race = hunt.race
     root = tk.Tk()
     root.title("Tokimeki Memorial: Forever with You — Native")
     root.geometry("720x420+40+40")
@@ -463,11 +472,11 @@ def play_scavenger_window(session: dict) -> None:
     canvas.pack(pady=(8, 8))
     hint = ttk.Label(
         frame,
-        text="Borrow: arrows walk, Space picks up. Then mash Space for the run.",
+        text="Intro: mash Space. Borrow: arrows walk, Space picks up. Return: mash Space.",
     )
     hint.pack(anchor=tk.W)
     ttk.Button(frame, text="Close", command=root.destroy).pack(anchor=tk.E, pady=(8, 0))
-    held = {"down": False, "after": None, "dirs": set(), "phase": "borrow"}
+    held = {"down": False, "after": None, "dirs": set()}
 
     def press(_event=None) -> None:
         held["down"] = True
@@ -530,31 +539,27 @@ def play_scavenger_window(session: dict) -> None:
         canvas.create_line(finish, 20, finish, 220, fill="white")
 
     def step() -> None:
-        if held["phase"] == "borrow":
-            trig = taiiku_mod.PAD_ACTION if held["down"] else 0
-            snap = borrow.tick(borrow_held(), trig)
+        trig = taiiku_mod.PAD_ACTION if held["down"] else 0
+        pad = trig if hunt.phase in ("intro_run", "return_run") else 0
+        snap = hunt.tick(borrow_held(), trig if hunt.phase == "borrow" else 0, pad)
+        if snap["phase"] == "borrow" and snap["borrow_state"] != 0:
             status.configure(
                 text=(
                     f"Scavenger borrow  frame {snap['frames']}  "
-                    f"x {snap['player_x']}  y {snap['player_y']}  "
-                    f"slot {snap['target']}  scroll {snap['scroll']}"
+                    f"x {snap['player_x']}  y {snap['player_y_walk']}  "
+                    f"slot {snap['borrow_target']}  scroll {snap['scroll']}"
                 )
             )
             draw_borrow()
-            if snap["finished"]:
-                held["phase"] = "race"
-                hint.configure(text="Mash Space for pad bit 0x20. Close when the race ends.")
-            held["after"] = root.after(16, step)
-            return
-        pad = taiiku_mod.PAD_ACTION if held["down"] else 0
-        snap = race.tick(pad)
-        status.configure(
-            text=(
-                f"Scavenger hunt  frame {snap['frames']}  y {snap['player_y']}  "
-                f"scroll {snap['scroll']}  rank {snap['rank']}"
+        else:
+            status.configure(
+                text=(
+                    f"Scavenger {snap['phase']}  frame {snap['frames']}  "
+                    f"y {snap['player_y']}  scroll {snap['scroll']}  "
+                    f"rank {snap['rank']}"
+                )
             )
-        )
-        draw()
+            draw()
         if snap["finished"]:
             status.configure(text=status.cget("text") + "  finished")
             return

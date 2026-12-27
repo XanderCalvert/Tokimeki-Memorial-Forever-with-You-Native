@@ -328,7 +328,7 @@ def load_sports_day(
     note = (
         "sports-day menus load from the dump; spoon relay, scavenger, "
         "three-legged, and ball rolling use TAIIKU physics; scavenger "
-        "starts with the dump borrow walk"
+        "runs the dump intro, borrow walk, and return stretch"
     )
     if run_race and choice in (0, 1):
         if choice == 0:
@@ -336,7 +336,7 @@ def load_sports_day(
             rules = "spoon_run"
         else:
             played_race = taiiku.run_scavenger(image, sports=sports, mash_every=mash_every)
-            rules = "scavenger_borrow_run"
+            rules = "scavenger_intro_borrow_return"
         note = played_race["note"]
     elif run_race and choice == 2 and event == 0:
         played_race = taiiku.run_ninin(image, sports=sports, mash_every=mash_every)
