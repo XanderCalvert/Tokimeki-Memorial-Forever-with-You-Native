@@ -12,8 +12,8 @@ LBA `0xB7C7`, scales step interval and vmax from the sports stat, and
 reads pad trigger masks `0x5` and `0xA`. Ball rolling loads `TAMA.BIN`
 from LBA `0xBA1E`, walks sprite 96 with held d-pad mask `0xF000`, and
 mashes pad trigger `0x20` when the player is close to the ball. The
-borrow-and-walk stretch before the scavenger run is not Confirmed in
-this host slice.
+scavenger borrow walk uses EXE d-pad steps, pickup grid slots, and
+pad trigger `0x20` after the dump 41-frame gate.
 """
 from __future__ import annotations
 
@@ -197,6 +197,14 @@ def load_overlay(image: disc.DiscImage) -> bytes:
         raise TaiikuError("TAIIKU ball-roll sports-stat read missing")
     if struct.unpack_from("<I", data, 0xB1DC)[0] != 0x0C02B7DC:
         raise TaiikuError("TAIIKU ball-roll proximity helper missing")
+    if struct.unpack_from("<I", data, 0x56B8)[0] != 0x0C0218CD:
+        raise TaiikuError("TAIIKU borrow sprite copy missing")
+    if struct.unpack_from("<I", data, 0x2CE4)[0] != 0x0C04DDAC:
+        raise TaiikuError("TAIIKU borrow pickup call missing")
+    if struct.unpack_from("<I", data, 0x3834)[0] != 0xAC2F2D64:
+        raise TaiikuError("TAIIKU borrow hold flag missing")
+    if struct.unpack_from("<I", data, 0x5738)[0] != 0x2DA10029:
+        raise TaiikuError("TAIIKU borrow pickup gate missing")
     return data
 
 
@@ -424,21 +432,201 @@ class KariRace:
         }
 
 
+BORROW_SCROLL_STEP = 0x18000
+BORROW_SCROLL_GATE = 640
+BORROW_PICKUP_GATE = 41
+BORROW_HOLD = 255
+
+
+def kari_pickup_slot(player_x: int, player_y: int) -> int | None:
+    if player_y >= -48:
+        band = 0
+    elif player_y >= -64:
+        band = 10
+    elif player_y >= -80:
+        band = 20
+    else:
+        band = 128
+    left = -160
+    right = -128
+    probe = player_x + 11
+    for column in range(10):
+        if left < probe < right:
+            return (band + column) & 0xFF
+        left += 32
+        right += 32
+    return None
+
+
+def kari_slot_point(slot: int) -> tuple[int, int]:
+    row = slot // 10
+    column = slot % 10
+    target_x = -160 + column * 32 + 4
+    target_y = (-40, -56, -72)[row]
+    return target_x, target_y
+
+
+class KariBorrow:
+    def __init__(self, seed: int = 1) -> None:
+        self.rng = random.Random(seed)
+        self.scroll = 0
+        self.state = 0
+        self.player_x = 0
+        self.player_y = 0
+        self.step = 0
+        self.pickup_timer = 0
+        self.hold = BORROW_HOLD
+        self.target = self._choose_target()
+        self.slot = None
+        self.picked = False
+        self.finished = False
+        self.frames = 0
+
+    def _choose_target(self) -> int:
+        while True:
+            target = (self.rng.randrange(20) + 10) & 0xFF
+            if target != 19:
+                return target
+
+    @property
+    def scroll_hi(self) -> int:
+        return high_half(self.scroll)
+
+    def walk(self, held: int) -> None:
+        if self.step == 0:
+            self.step = 1
+        step = self.step
+        if held & 0xFF:
+            step *= 2
+        if held & 0x5000 == PAD_LEFT:
+            self.player_y -= step
+        elif held & 0x5000 == PAD_RIGHT:
+            self.player_y += step
+        if held & 0xA000 == PAD_DOWN:
+            self.player_x += step
+        elif held & 0xA000 == PAD_UP:
+            self.player_x -= step
+        if self.player_x > 140:
+            self.player_x = 140
+        if self.player_x < -150:
+            self.player_x = -150
+        if self.player_y < -100:
+            self.player_y = -100
+        if self.player_y > 100:
+            self.player_y = 100
+
+    def character_visible(self) -> bool:
+        screen_x = 480 - self.scroll_hi
+        return -207 <= screen_x < 321
+
+    def tick(self, held: int = 0, trig: int = 0) -> dict:
+        self.frames += 1
+        if self.state == 0:
+            self.pickup_timer = (self.pickup_timer + 1) & 0xFF
+            self.scroll = (self.scroll + BORROW_SCROLL_STEP) & 0xFFFFFFFF
+            if self.scroll_hi >= BORROW_SCROLL_GATE:
+                self.state = 1
+            return self.snapshot()
+        if self.state == 1:
+            self.walk(held)
+            self.pickup_timer = (self.pickup_timer + 1) & 0xFF
+            if trig & PAD_ACTION and self.pickup_timer >= BORROW_PICKUP_GATE:
+                self.slot = kari_pickup_slot(self.player_x, self.player_y)
+                if self.slot == self.target and self.hold != 1:
+                    self.picked = True
+                    self.state = 2
+                else:
+                    self.pickup_timer = 0
+            return self.snapshot()
+        if self.character_visible() and self.hold == BORROW_HOLD:
+            self.finished = True
+        return self.snapshot()
+
+    def snapshot(self) -> dict:
+        return {
+            "frames": self.frames,
+            "state": self.state,
+            "scroll": self.scroll_hi,
+            "player_x": self.player_x,
+            "player_y": self.player_y,
+            "target": self.target,
+            "slot": self.slot,
+            "picked": self.picked,
+            "finished": self.finished,
+        }
+
+
+def kari_borrow_auto_pad(borrow: KariBorrow) -> tuple[int, int]:
+    if borrow.state != 1:
+        return 0, 0
+    target_x, target_y = kari_slot_point(borrow.target)
+    held = 0
+    if borrow.player_x > target_x:
+        held |= PAD_UP
+    elif borrow.player_x < target_x:
+        held |= PAD_DOWN
+    if borrow.player_y > target_y:
+        held |= PAD_LEFT
+    elif borrow.player_y < target_y:
+        held |= PAD_RIGHT
+    trig = 0
+    if (
+        borrow.pickup_timer >= BORROW_PICKUP_GATE
+        and kari_pickup_slot(borrow.player_x, borrow.player_y) == borrow.target
+    ):
+        trig = PAD_ACTION
+    return held, trig
+
+
+def run_borrow(
+    max_frames: int = MAX_FRAMES,
+    auto: bool = True,
+    seed: int = 1,
+) -> dict:
+    borrow = KariBorrow(seed)
+    while not borrow.finished and borrow.frames < max_frames:
+        held = 0
+        trig = 0
+        if auto:
+            held, trig = kari_borrow_auto_pad(borrow)
+        borrow.tick(held, trig)
+    result = borrow.snapshot()
+    result["rules"] = "scavenger_borrow"
+    result["note"] = (
+        "scavenger borrow walk uses dump EXE steps, pickup slots, and "
+        "pad trigger 0x20; target choice uses a host RNG seed"
+    )
+    if not borrow.finished:
+        result["note"] = "scavenger borrow reached the host frame cap before the dump finish check"
+    return result
+
+
 def run_scavenger(
     image: disc.DiscImage,
     sports: int = NEW_GAME_SPORTS,
     mash_every: int = 8,
     max_frames: int = MAX_FRAMES,
+    auto_borrow: bool = True,
 ) -> dict:
     overlay = load_overlay(image)
+    borrow = KariBorrow()
+    borrow_frames = 0
+    while not borrow.finished and borrow_frames < max_frames:
+        held = 0
+        trig = 0
+        if auto_borrow:
+            held, trig = kari_borrow_auto_pad(borrow)
+        borrow.tick(held, trig)
+        borrow_frames += 1
     race = KariRace(overlay, sports)
     held = 0
-    while not race.finished and race.frames < max_frames:
-        pad = 0
-        if mash_every > 0 and race.frames % mash_every == 0:
-            pad = PAD_ACTION
-            held += 1
-        race.tick(pad)
+    if borrow.finished:
+        while not race.finished and race.frames < max_frames:
+            pad = 0
+            if mash_every > 0 and race.frames % mash_every == 0:
+                pad = PAD_ACTION
+                held += 1
+            race.tick(pad)
     result = race.snapshot()
     result["mash_every"] = mash_every
     result["mash_pulses"] = held
@@ -447,12 +635,19 @@ def run_scavenger(
     result["cpu_vmax"] = list(race.cpu_vmax)
     result["cpu_thresh"] = list(race.cpu_thresh)
     result["goal_tbl"] = list(race.goal_tbl)
-    result["rules"] = "scavenger_run"
+    result["borrow_frames"] = borrow.frames
+    result["borrow_target"] = borrow.target
+    result["borrow_finished"] = borrow.finished
+    result["frames"] = borrow.frames + race.frames
+    result["finished"] = borrow.finished and race.finished
+    result["rules"] = "scavenger_borrow_run"
     result["note"] = (
-        "scavenger run uses dump TAIIKU physics; borrow-and-walk before the run "
-        "is not Confirmed in this slice"
+        "scavenger borrow walk and mash run use dump TAIIKU physics; "
+        "the 2710 intro and 2F00 return stretch are not Confirmed in this slice"
     )
-    if not race.finished:
+    if not borrow.finished:
+        result["note"] = "scavenger borrow reached the host frame cap before the dump finish check"
+    elif not race.finished:
         result["note"] = "scavenger run reached the host frame cap before the dump finish check"
     return result
 
