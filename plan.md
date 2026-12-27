@@ -360,7 +360,9 @@ Confirmed on the local Rev 4 dump: overlays load at `0x80132000`.
 reads the sports stat at `0x800E625E`, and runs the scavenger mash
 loop with pad trigger bit `0x20`. Spoon relay loads `SPOON.BIN` from
 LBA `0xB8B7`, uses the same sports gain table, and steers with held
-pad masks `0x5` and `0xA`. Sports-day text is in `TAIIKU/TAI_TX.BIN`,
+pad masks `0x5` and `0xA`. Three-legged race loads `NININ.BIN` from
+LBA `0xB7C7`, uses sports thresholds 180/100/65/30 for step interval
+and vmax, and reads pad trigger masks `0x5` and `0xA`. Sports-day text is in `TAIIKU/TAI_TX.BIN`,
 practice-match text is in `SHIAI/SIAI_TX.BIN`, TwinBee instructions
 are in `BUNKA/TWINBEE.BIN`, and `TACO.EXN` holds GAME START, SCORES,
 and GAME OVER. Sports-day choices use `0x71`. Overlay mapping for
@@ -377,12 +379,15 @@ Practice-match overlay identity is not Confirmed.
 **Current proof:** `runtime/host.py --minigame` lists dump minigames.
 `--minigame sports-day` opens the sports-festival menu from dump
 text, keeps the `0x71` choices, and uses the dictionary with Japanese
-fallback. `--choice 0` runs the spoon-relay loop and `--choice 1`
-runs the scavenger mash loop from `TAIIKU.EXN`; both can finish.
+fallback. `--choice 0` runs the spoon-relay loop, `--choice 1`
+runs the scavenger mash loop, and `--choice 2 --event 0` runs the
+three-legged loop from `TAIIKU.EXN`; those three can finish.
 TwinBee instructions, practice-match day text, and TACO menu labels
-follow the same path. The dump stays unchanged. Three-legged race,
-ball rolling, the scavenger borrow walk, and the other minigame
-loops are not Confirmed, so this phase is not Done.
+follow the same path. The dump stays unchanged. Ball rolling, the
+scavenger borrow walk, and the other minigame loops are not
+Confirmed, so this phase is not Done. CPU fall frames use a host
+RNG seed in place of BIOS `rand`, so exact CPU stumble timing is
+Possible rather than Confirmed.
 
 ## Phase 12 — Saves and name entry
 

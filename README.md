@@ -38,11 +38,12 @@ commands, and shows dictionary-backed prompts. `--scene` now walks the
 dump GEKO conversation tables for that first encounter. `--minigame`
 lists dump minigames and can open the sports-day menu, TwinBee
 instructions, practice-match text, and TACO overlay labels.
-`--minigame sports-day --choice 0` runs the spoon-relay loop and
-`--choice 1` runs the scavenger mash loop. Longer English wraps and
-pages in a PC text box. Unknown dumps are refused. The dump stays
-unchanged. Other minigame loops are not Confirmed yet. See
-[plan.md](plan.md) for the later phases.
+`--minigame sports-day --choice 0` runs the spoon-relay loop,
+`--choice 1` runs the scavenger mash loop, and `--choice 2 --event 0`
+runs the three-legged loop. Longer English wraps and pages in a PC
+text box. Unknown dumps are refused. The dump stays unchanged. Other
+minigame loops are not Confirmed yet. See [plan.md](plan.md) for the
+later phases.
 
 - known dump identities in [`data/discs.json`](data/discs.json)
 - a checker that identifies dumps kept in `source/`
@@ -83,6 +84,7 @@ python runtime/host.py --dump "source/japan-rev4/Tokimeki Memorial - Forever wit
 python runtime/host.py --dump "source/japan-rev4/Tokimeki Memorial - Forever with You (Japan) (Rev 4).cue" --minigame --headless
 python runtime/host.py --dump "source/japan-rev4/Tokimeki Memorial - Forever with You (Japan) (Rev 4).cue" --minigame sports-day --choice 0 --headless
 python runtime/host.py --dump "source/japan-rev4/Tokimeki Memorial - Forever with You (Japan) (Rev 4).cue" --minigame sports-day --choice 1 --headless
+python runtime/host.py --dump "source/japan-rev4/Tokimeki Memorial - Forever with You (Japan) (Rev 4).cue" --minigame sports-day --choice 2 --event 0 --headless
 python runtime/host.py --dump "source/japan-rev4/Tokimeki Memorial - Forever with You (Japan) (Rev 4).cue" --boot
 python runtime/host.py --dump "source/japan-rev4/Tokimeki Memorial - Forever with You (Japan) (Rev 4).cue" --movie
 python runtime/host.py --dump "source/japan-rev4/Tokimeki Memorial - Forever with You (Japan) (Rev 4).cue" --cdda
@@ -96,8 +98,9 @@ on 95-04-04 with dump stats and art. Pass `--command rest` or another
 dump command to advance a day. `--minigame` lists dump minigames;
 `--minigame sports-day` opens the sports-festival event menu from
 `TAIIKU/TAI_TX.BIN`. Pass `--choice 0` to run spoon relay. Pass
-`--choice 1` to run the scavenger mash loop from `TAIIKU.EXN`.
-Headless races use `--mash 8` by default.
+`--choice 1` to run the scavenger mash loop from `TAIIKU.EXN`. Pass
+`--choice 2 --event 0` to run the three-legged loop. Headless races
+use `--mash 8` by default.
 `--boot` loads `PSX.EXE` from the dump and
 reaches the title screen. Game start then asks for a name and plays
 the opening narration. `--movie` plays `KONAMIC3.STR`; pass `open` for
@@ -137,6 +140,6 @@ python -m unittest discover -s tools -p "test_*.py"
 | `runtime/hub.py` | Daily hub loop and dictionary prompts |
 | `runtime/event.py` | Dump conversation tables for the first encounter |
 | `runtime/minigame.py` | Dump minigame catalogue and sports-day menu |
-| `runtime/taiiku.py` | Rev 4 spoon relay and scavenger run from `TAIIKU.EXN` |
+| `runtime/taiiku.py` | Rev 4 spoon, scavenger, and three-legged runs from `TAIIKU.EXN` |
 | `runtime/sound.py` | Dump CD-DA, XA, SEQ, SFX, and movie playback |
 | `source/` | Local dumps, never committed |

@@ -111,10 +111,13 @@ at `0x80132000`, and `TAIIKU.EXN` runs the scavenger mash loop with
 sports-scaled gain, pad trigger bit `0x20`, and the dump CPU tables.
 Spoon relay loads `SPOON.BIN` from LBA `0xB8B7` and uses the same
 gain table, with held-pad masks `0x5` and `0xA` for steering.
-`--minigame sports-day --choice 0` plays spoon relay and `--choice 1`
-plays the scavenger run. Overlay mapping for BUNKASAI and EN_NICHI is
-Highly likely from the dump directory names. Practice match overlay
-identity is not Confirmed. Three-legged race, ball rolling, the
+Three-legged race loads `NININ.BIN` from LBA `0xB7C7`, scales step
+interval and vmax from the sports stat, and reads pad trigger masks
+`0x5` and `0xA` for the alternating steps. `--minigame sports-day
+--choice 0` plays spoon relay, `--choice 1` plays the scavenger run,
+and `--choice 2 --event 0` plays three-legged. Overlay mapping for
+BUNKASAI and EN_NICHI is Highly likely from the dump directory names.
+Practice match overlay identity is not Confirmed. Ball rolling, the
 scavenger borrow walk, match, shooter, folk dance, fortune, goldfish,
 shooting-gallery, and RPG battle loops are not Confirmed. The dump
 stays unchanged.
