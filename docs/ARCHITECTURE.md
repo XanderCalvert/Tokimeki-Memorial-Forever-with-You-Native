@@ -113,14 +113,19 @@ Spoon relay loads `SPOON.BIN` from LBA `0xB8B7` and uses the same
 gain table, with held-pad masks `0x5` and `0xA` for steering.
 Three-legged race loads `NININ.BIN` from LBA `0xB7C7`, scales step
 interval and vmax from the sports stat, and reads pad trigger masks
-`0x5` and `0xA` for the alternating steps. `--minigame sports-day
---choice 0` plays spoon relay, `--choice 1` plays the scavenger run,
-and `--choice 2 --event 0` plays three-legged. Overlay mapping for
-BUNKASAI and EN_NICHI is Highly likely from the dump directory names.
-Practice match overlay identity is not Confirmed. Ball rolling, the
-scavenger borrow walk, match, shooter, folk dance, fortune, goldfish,
-shooting-gallery, and RPG battle loops are not Confirmed. The dump
-stays unchanged.
+`0x5` and `0xA` for the alternating steps. Ball rolling loads
+`TAMA.BIN` from LBA `0xBA1E`, walks sprite 96 with held d-pad mask
+`0xF000`, and mashes pad trigger `0x20` when proximity
+`abs(dx) + (abs(dy) >> 2) <= 32` succeeds. Sports 40 uses vmax
+`0x10000`. The course finishes when world state 6 sees halved
+distance high `>= 256`. `--minigame sports-day --choice 0` plays
+spoon relay, `--choice 1` plays the scavenger run, `--choice 2
+--event 0` plays three-legged, and `--choice 2 --event 1` plays
+ball rolling. Overlay mapping for BUNKASAI and EN_NICHI is Highly
+likely from the dump directory names. Practice match overlay
+identity is not Confirmed. Partner balls, the scavenger borrow walk,
+match, shooter, folk dance, fortune, goldfish, shooting-gallery, and
+RPG battle loops are not Confirmed. The dump stays unchanged.
 
 ## First proof
 

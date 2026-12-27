@@ -362,7 +362,9 @@ loop with pad trigger bit `0x20`. Spoon relay loads `SPOON.BIN` from
 LBA `0xB8B7`, uses the same sports gain table, and steers with held
 pad masks `0x5` and `0xA`. Three-legged race loads `NININ.BIN` from
 LBA `0xB7C7`, uses sports thresholds 180/100/65/30 for step interval
-and vmax, and reads pad trigger masks `0x5` and `0xA`. Sports-day text is in `TAIIKU/TAI_TX.BIN`,
+and vmax, and reads pad trigger masks `0x5` and `0xA`. Ball rolling
+loads `TAMA.BIN` from LBA `0xBA1E`, walks with held d-pad mask
+`0xF000`, and mashes pad trigger `0x20`. Sports-day text is in `TAIIKU/TAI_TX.BIN`,
 practice-match text is in `SHIAI/SIAI_TX.BIN`, TwinBee instructions
 are in `BUNKA/TWINBEE.BIN`, and `TACO.EXN` holds GAME START, SCORES,
 and GAME OVER. Sports-day choices use `0x71`. Overlay mapping for
@@ -380,14 +382,15 @@ Practice-match overlay identity is not Confirmed.
 `--minigame sports-day` opens the sports-festival menu from dump
 text, keeps the `0x71` choices, and uses the dictionary with Japanese
 fallback. `--choice 0` runs the spoon-relay loop, `--choice 1`
-runs the scavenger mash loop, and `--choice 2 --event 0` runs the
-three-legged loop from `TAIIKU.EXN`; those three can finish.
-TwinBee instructions, practice-match day text, and TACO menu labels
-follow the same path. The dump stays unchanged. Ball rolling, the
-scavenger borrow walk, and the other minigame loops are not
-Confirmed, so this phase is not Done. CPU fall frames use a host
-RNG seed in place of BIOS `rand`, so exact CPU stumble timing is
-Possible rather than Confirmed.
+runs the scavenger mash loop, `--choice 2 --event 0` runs the
+three-legged loop, and `--choice 2 --event 1` runs ball rolling
+from `TAIIKU.EXN`; those four can finish. TwinBee instructions,
+practice-match day text, and TACO menu labels follow the same path.
+The dump stays unchanged. The scavenger borrow walk and the other
+minigame loops are not Confirmed, so this phase is not Done. CPU
+fall frames use a host RNG seed in place of BIOS `rand`, so exact
+CPU stumble timing is Possible rather than Confirmed. Partner
+balls in ball rolling are not Confirmed.
 
 ## Phase 12 — Saves and name entry
 
