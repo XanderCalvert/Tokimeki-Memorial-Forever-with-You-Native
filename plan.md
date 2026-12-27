@@ -367,7 +367,10 @@ loads `TAMA.BIN` from LBA `0xBA1E`, walks with held d-pad mask
 `0xF000`, and mashes pad trigger `0x20`. The scavenger borrow walk
 uses EXE d-pad steps on `0x8012EBC6`/`0x8012EBCA`, classifies pickup
 slots from player X/Y, and accepts pad trigger `0x20` after 41 frames.
-Sports-day text is in `TAIIKU/TAI_TX.BIN`,
+The scavenger intro at overlay `0x2710` waits on EXE fade
+`0x800862D0` and 91 frames, then mashes until scroll 320. Borrow
+auto-scroll adds `0x18000` until 640. The return stretch at `0x2F00`
+mashes until scroll 1025 and the dump finish check. Sports-day text is in `TAIIKU/TAI_TX.BIN`,
 practice-match text is in `SHIAI/SIAI_TX.BIN`, TwinBee instructions
 are in `BUNKA/TWINBEE.BIN`, and `TACO.EXN` holds GAME START, SCORES,
 and GAME OVER. Sports-day choices use `0x71`. Overlay mapping for
@@ -385,16 +388,17 @@ Practice-match overlay identity is not Confirmed.
 `--minigame sports-day` opens the sports-festival menu from dump
 text, keeps the `0x71` choices, and uses the dictionary with Japanese
 fallback. `--choice 0` runs the spoon-relay loop, `--choice 1`
-runs the scavenger borrow walk and mash loop, `--choice 2 --event 0`
-runs the three-legged loop, and `--choice 2 --event 1` runs ball
-rolling from `TAIIKU.EXN`; those four can finish. TwinBee instructions,
-practice-match day text, and TACO menu labels follow the same path.
-The dump stays unchanged. The scavenger 2710 intro, 2F00 return
-stretch, and the other minigame loops are not Confirmed, so this
-phase is not Done. CPU
-fall frames use a host RNG seed in place of BIOS `rand`, so exact
-CPU stumble timing is Possible rather than Confirmed. Partner
-balls in ball rolling are not Confirmed.
+runs the scavenger intro, borrow walk, and return stretch,
+`--choice 2 --event 0` runs the three-legged loop, and
+`--choice 2 --event 1` runs ball rolling from `TAIIKU.EXN`; those
+four can finish. TwinBee instructions, practice-match day text, and
+TACO menu labels follow the same path. The dump stays unchanged.
+The scavenger `0x3104` results loop and the other minigame loops
+are not Confirmed, so this phase is not Done. CPU fall frames use a
+host RNG seed in place of BIOS `rand`, so exact CPU stumble timing
+is Possible rather than Confirmed. Partner balls in ball rolling
+are not Confirmed. Fade-timer frame counts assume one host frame
+per EXE clock tick, which is Highly likely.
 
 ## Phase 12 — Saves and name entry
 

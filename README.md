@@ -39,7 +39,7 @@ dump GEKO conversation tables for that first encounter. `--minigame`
 lists dump minigames and can open the sports-day menu, TwinBee
 instructions, practice-match text, and TACO overlay labels.
 `--minigame sports-day --choice 0` runs the spoon-relay loop,
-`--choice 1` runs the scavenger borrow walk and mash loop, `--choice 2 --event 0`
+`--choice 1` runs the scavenger intro, borrow walk, and return stretch, `--choice 2 --event 0`
 runs the three-legged loop, and `--choice 2 --event 1` runs ball
 rolling. Longer English wraps and pages in a PC
 text box. Unknown dumps are refused. The dump stays unchanged. Other
@@ -100,7 +100,7 @@ on 95-04-04 with dump stats and art. Pass `--command rest` or another
 dump command to advance a day. `--minigame` lists dump minigames;
 `--minigame sports-day` opens the sports-festival event menu from
 `TAIIKU/TAI_TX.BIN`. Pass `--choice 0` to run spoon relay. Pass
-`--choice 1` to run the scavenger borrow walk and mash loop from `TAIIKU.EXN`. Pass
+`--choice 1` to run the scavenger intro, borrow walk, and return stretch from `TAIIKU.EXN`. Pass
 `--choice 2 --event 0` to run the three-legged loop. Pass
 `--choice 2 --event 1` to run ball rolling. Headless races
 use `--mash 8` by default.
