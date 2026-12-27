@@ -22,6 +22,8 @@ import disc
 import event
 import gfx
 import hub as hub_mod
+import minigame as minigame_mod
+import taiiku as taiiku_mod
 import scene
 import serifu
 import sound
@@ -197,6 +199,45 @@ def load_audio(
         "match": matched["id"],
         "title": matched["title"],
         "audio": audio,
+        "dump_unchanged": True,
+    }
+
+
+def load_minigame(
+    dump_path: Path,
+    dict_path: Path | None = None,
+    name: str | None = None,
+    choice: int | None = None,
+    club: str = "baseball",
+    mash_every: int = 8,
+    sports: int = taiiku_mod.NEW_GAME_SPORTS,
+    run_race: bool = True,
+) -> dict:
+    dump_path = Path(dump_path)
+    dict_path = DEFAULT_DICT if dict_path is None else Path(dict_path)
+    before = dump_hashes(dump_path)
+    matched = identify_dump(dump_path)
+    dictionary = serifu.load_dictionary(dict_path)
+    with disc.DiscImage.open(dump_path) as image:
+        played = minigame_mod.load_minigame(
+            image,
+            dictionary,
+            name,
+            choice,
+            club,
+            mash_every=mash_every,
+            sports=sports,
+            run_race=run_race,
+        )
+    after = dump_hashes(dump_path)
+    if before != after:
+        raise HostError("dump changed while loading")
+    return {
+        "dump": str(dump_path),
+        "dict": str(dict_path),
+        "match": matched["id"],
+        "title": matched["title"],
+        "minigame": played,
         "dump_unchanged": True,
     }
 

@@ -1,8 +1,9 @@
 """Native host for a player-supplied Tokimeki Memorial dump.
 
 Opens a known dump, loads a dictionary, and shows the proof unit, a
-translated scene, the daily hub, the Rev 4 boot path, dump audio, or
-a dump movie. Use --headless to print without a window.
+translated scene, the daily hub, a dump minigame menu, the Rev 4 boot
+path, dump audio, or a dump movie. Use --headless to print without a
+window.
 """
 from __future__ import annotations
 
@@ -22,6 +23,7 @@ from session import (
     load_audio,
     load_boot,
     load_hub,
+    load_minigame,
     load_proof,
     load_scene,
 )
@@ -35,6 +37,8 @@ import exe
 import calendar as calendar_mod
 import gfx
 import hub as hub_mod
+import minigame as minigame_mod
+import taiiku as taiiku_mod
 import movie
 import nbn
 import scene as scene_mod
@@ -243,6 +247,328 @@ def format_hub(session: dict) -> str:
         f"dump_unchanged: {'yes' if session['dump_unchanged'] else 'no'}"
     )
     return "\n".join(lines)
+
+
+def format_minigame(session: dict) -> str:
+    played = session["minigame"]
+    lines = [
+        f"match: {session['match']}",
+        f"title: {session['title']}",
+        f"dict: {session['dict']}",
+        f"minigame: {played['id']}",
+        f"minigame_rules: {played.get('rules', 'not_confirmed')}",
+    ]
+    if played.get("overlay"):
+        lines.append(f"minigame_overlay: {played['overlay']}")
+    if played.get("overlay_map"):
+        lines.append(f"minigame_overlay_map: {played['overlay_map']}")
+    if played.get("text"):
+        lines.append(f"minigame_text: {played['text']}")
+    if played.get("note"):
+        lines.append(f"minigame_note: {played['note']}")
+    if played["id"] == "catalogue":
+        for game in played["games"]:
+            lines.append(
+                f"minigame_file: {game['id']} rules={game['rules']} overlay_map={game['overlay_map']}"
+            )
+    if played["id"] == "sports-day":
+        prompt = played["prompt"]
+        lines.append(
+            f"minigame_prompt: {prompt['id']} language={prompt['language']} {prompt['text']}"
+        )
+        lines.append(f"minigame_menu: {played['menu']}")
+        choices = played["choices_b"] if played["menu"] == "b" else played["choices_a"]
+        for index, option in enumerate(choices):
+            lines.append(f"choice_{index}: {option}")
+        if played.get("selected"):
+            lines.append(f"minigame_selected: {played['selected']}")
+            for key in ("pad", "pad_ask", "ready"):
+                item = played[key]
+                lines.append(
+                    f"minigame_{key}: {item['id']} language={item['language']} {item['text']}"
+                )
+        race = played.get("race")
+        if race:
+            lines.append(f"minigame_race_frames: {race['frames']}")
+            lines.append(f"minigame_race_finished: {'yes' if race['finished'] else 'no'}")
+            lines.append(f"minigame_race_scroll: {race['scroll']}")
+            lines.append(f"minigame_race_player_y: {race['player_y']}")
+            lines.append(f"minigame_race_rank: {','.join(str(value) for value in race['rank'])}")
+            lines.append(f"minigame_race_mash: {race['mash_every']}")
+    for line in played.get("lines") or []:
+        lines.append(
+            f"minigame_line: {line['id']} language={line['language']} {line['text']}"
+        )
+    lines.append(
+        f"dump_unchanged: {'yes' if session['dump_unchanged'] else 'no'}"
+    )
+    return "\n".join(lines)
+
+
+def show_minigame_window(session: dict) -> None:
+    import tkinter as tk
+    from tkinter import ttk
+
+    root = tk.Tk()
+    root.title("Tokimeki Memorial: Forever with You — Native")
+    root.geometry("720x520+40+40")
+    root.lift()
+
+    frame = ttk.Frame(root, padding=16)
+    frame.pack(fill=tk.BOTH, expand=True)
+    ttk.Label(
+        frame,
+        text=f"{session['title']}  [{session['match']}]",
+        font=("Segoe UI", 12, "bold"),
+    ).pack(anchor=tk.W)
+
+    body = ttk.Label(frame, text="", wraplength=660, justify=tk.LEFT)
+    body.pack(anchor=tk.W, pady=(12, 8))
+    buttons = ttk.Frame(frame)
+    buttons.pack(fill=tk.X, pady=(8, 0))
+    note = ttk.Label(
+        frame,
+        text="Dump minigame text. Spoon relay and scavenger hunt run dump TAIIKU loops.",
+    )
+    note.pack(anchor=tk.W, pady=(8, 0))
+    ttk.Button(frame, text="Close", command=root.destroy).pack(anchor=tk.E, pady=(8, 0))
+
+    def clear_buttons() -> None:
+        for child in buttons.winfo_children():
+            child.destroy()
+
+    def render(played: dict) -> None:
+        clear_buttons()
+        chunks = [f"Minigame: {played['id']}"]
+        if played["id"] == "catalogue":
+            chunks.extend(game["id"] for game in played["games"])
+            for game in played["games"]:
+                ttk.Button(
+                    buttons,
+                    text=game["id"],
+                    command=lambda name=game["id"]: open_game(name),
+                ).pack(side=tk.LEFT, padx=4)
+        elif played["id"] == "sports-day":
+            chunks.append(played["prompt"]["text"])
+            choices = (
+                played["choices_b"] if played["menu"] == "b" else played["choices_a"]
+            )
+            chunks.extend(choices)
+            if played.get("selected"):
+                chunks.append(played["selected"])
+                chunks.append(played["pad"]["text"])
+                chunks.append(played["pad_ask"]["text"])
+                chunks.append(played["ready"]["text"])
+            elif played["menu"] == "a":
+                for index, option in enumerate(played["choices_a"]):
+                    ttk.Button(
+                        buttons,
+                        text=option,
+                        command=lambda choice=index: choose_sports(choice),
+                    ).pack(side=tk.LEFT, padx=4)
+            race = played.get("race")
+            if race:
+                chunks.append(
+                    f"Race frames {race['frames']} finished={race['finished']} rank={race['rank']}"
+                )
+            else:
+                chunks.append("The second sports-day menu is shown from dump text.")
+        else:
+            for line in played.get("lines") or []:
+                chunks.append(line["text"])
+            if played.get("note"):
+                chunks.append(played["note"])
+        body.configure(text="\n".join(chunks))
+
+    def open_game(name: str) -> None:
+        loaded = load_minigame(
+            Path(session["dump"]),
+            Path(session["dict"]),
+            name,
+            run_race=False,
+        )
+        session["minigame"] = loaded["minigame"]
+        render(session["minigame"])
+
+    def choose_sports(choice: int) -> None:
+        loaded = load_minigame(
+            Path(session["dump"]),
+            Path(session["dict"]),
+            "sports-day",
+            choice,
+            run_race=False,
+        )
+        session["minigame"] = loaded["minigame"]
+        if choice == 0:
+            play_spoon_window(session)
+            return
+        if choice == 1:
+            play_scavenger_window(session)
+            return
+        render(session["minigame"])
+
+    render(session["minigame"])
+    root.mainloop()
+
+
+def play_scavenger_window(session: dict) -> None:
+    import tkinter as tk
+    from tkinter import ttk
+
+    dump_path = Path(session["dump"])
+    with disc.DiscImage.open(dump_path) as image:
+        overlay = taiiku_mod.load_overlay(image)
+    race = taiiku_mod.KariRace(overlay, session.get("sports", taiiku_mod.NEW_GAME_SPORTS))
+    root = tk.Tk()
+    root.title("Tokimeki Memorial: Forever with You — Native")
+    root.geometry("720x420+40+40")
+    root.lift()
+    frame = ttk.Frame(root, padding=16)
+    frame.pack(fill=tk.BOTH, expand=True)
+    status = ttk.Label(frame, text="", justify=tk.LEFT)
+    status.pack(anchor=tk.W)
+    canvas = tk.Canvas(frame, width=640, height=240, bg="#204020", highlightthickness=0)
+    canvas.pack(pady=(8, 8))
+    ttk.Label(frame, text="Mash Space for pad bit 0x20. Close when the race ends.").pack(
+        anchor=tk.W
+    )
+    ttk.Button(frame, text="Close", command=root.destroy).pack(anchor=tk.E, pady=(8, 0))
+    held = {"down": False, "after": None}
+
+    def press(_event=None) -> None:
+        held["down"] = True
+
+    def release(_event=None) -> None:
+        held["down"] = False
+
+    root.bind("<KeyPress-space>", press)
+    root.bind("<KeyRelease-space>", release)
+    root.focus_force()
+
+    def draw() -> None:
+        canvas.delete("all")
+        for lane, runner in enumerate(race.runners):
+            y = 40 + lane * 48
+            canvas.create_rectangle(20, y, 620, y + 28, fill="#2f5d2f", outline="")
+            x = 40 + max(0, runner.y + 160) * 2
+            canvas.create_oval(x, y + 4, x + 20, y + 24, fill="#f2d16b" if lane == 0 else "#d0d0d0")
+        finish = 40 + max(0, race.finish_x[0] + 160)
+        canvas.create_line(finish, 20, finish, 220, fill="white")
+
+    def step() -> None:
+        pad = taiiku_mod.PAD_ACTION if held["down"] else 0
+        snap = race.tick(pad)
+        status.configure(
+            text=(
+                f"Scavenger hunt  frame {snap['frames']}  y {snap['player_y']}  "
+                f"scroll {snap['scroll']}  rank {snap['rank']}"
+            )
+        )
+        draw()
+        if snap["finished"]:
+            status.configure(text=status.cget("text") + "  finished")
+            return
+        held["after"] = root.after(16, step)
+
+    def close_race() -> None:
+        if held["after"] is not None:
+            root.after_cancel(held["after"])
+        root.destroy()
+
+    root.protocol("WM_DELETE_WINDOW", close_race)
+    step()
+    root.mainloop()
+
+
+def play_spoon_window(session: dict) -> None:
+    import tkinter as tk
+    from tkinter import ttk
+
+    dump_path = Path(session["dump"])
+    with disc.DiscImage.open(dump_path) as image:
+        overlay = taiiku_mod.load_overlay(image)
+    race = taiiku_mod.SpoonRace(overlay, session.get("sports", taiiku_mod.NEW_GAME_SPORTS))
+    root = tk.Tk()
+    root.title("Tokimeki Memorial: Forever with You — Native")
+    root.geometry("720x420+40+40")
+    root.lift()
+    frame = ttk.Frame(root, padding=16)
+    frame.pack(fill=tk.BOTH, expand=True)
+    status = ttk.Label(frame, text="", justify=tk.LEFT)
+    status.pack(anchor=tk.W)
+    canvas = tk.Canvas(frame, width=640, height=240, bg="#204020", highlightthickness=0)
+    canvas.pack(pady=(8, 8))
+    ttk.Label(
+        frame,
+        text="Mash Space for pad bit 0x20. Left and Right hold dump masks 0x5 and 0xA.",
+    ).pack(anchor=tk.W)
+    ttk.Button(frame, text="Close", command=root.destroy).pack(anchor=tk.E, pady=(8, 0))
+    held = {"space": False, "left": False, "right": False, "after": None}
+
+    def press_space(_event=None) -> None:
+        held["space"] = True
+
+    def release_space(_event=None) -> None:
+        held["space"] = False
+
+    def press_left(_event=None) -> None:
+        held["left"] = True
+
+    def release_left(_event=None) -> None:
+        held["left"] = False
+
+    def press_right(_event=None) -> None:
+        held["right"] = True
+
+    def release_right(_event=None) -> None:
+        held["right"] = False
+
+    root.bind("<KeyPress-space>", press_space)
+    root.bind("<KeyRelease-space>", release_space)
+    root.bind("<KeyPress-Left>", press_left)
+    root.bind("<KeyRelease-Left>", release_left)
+    root.bind("<KeyPress-Right>", press_right)
+    root.bind("<KeyRelease-Right>", release_right)
+    root.focus_force()
+
+    def draw() -> None:
+        canvas.delete("all")
+        for lane, runner in enumerate(race.runners):
+            y = 40 + lane * 48
+            canvas.create_rectangle(20, y, 620, y + 28, fill="#2f5d2f", outline="")
+            x = 40 + max(0, runner.y + 160) * 2
+            canvas.create_oval(x, y + 4, x + 20, y + 24, fill="#f2d16b" if lane == 0 else "#d0d0d0")
+        finish = 40 + max(0, race.finish_x[0] + 160)
+        canvas.create_line(finish, 20, finish, 220, fill="white")
+
+    def step() -> None:
+        pad_trig = taiiku_mod.PAD_ACTION if held["space"] else 0
+        pad_held = 0
+        if held["left"]:
+            pad_held |= taiiku_mod.PAD_MASK_5
+        if held["right"]:
+            pad_held |= taiiku_mod.PAD_MASK_A
+        snap = race.tick(pad_trig, pad_held)
+        status.configure(
+            text=(
+                f"Spoon relay  frame {snap['frames']}  y {snap['player_y']}  "
+                f"scroll {snap['scroll']}  pose {snap['pose_state']}  rank {snap['rank']}"
+            )
+        )
+        draw()
+        if snap["finished"]:
+            status.configure(text=status.cget("text") + "  finished")
+            return
+        held["after"] = root.after(16, step)
+
+    def close_race() -> None:
+        if held["after"] is not None:
+            root.after_cancel(held["after"])
+        root.destroy()
+
+    root.protocol("WM_DELETE_WINDOW", close_race)
+    step()
+    root.mainloop()
 
 
 def photo_from_graphics(graphics: dict, zoom: int = 2):
@@ -917,8 +1243,31 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--choice",
         type=int,
-        choices=(0, 1),
-        help="Headless branch choice for a scene",
+        help="Headless branch choice for a scene or sports-day menu",
+    )
+    parser.add_argument(
+        "--minigame",
+        nargs="?",
+        const="catalogue",
+        default=None,
+        help="List dump minigames, or open one such as sports-day",
+    )
+    parser.add_argument(
+        "--club",
+        default="baseball",
+        help="Practice-match club: baseball, soccer, tennis, swim, basketball",
+    )
+    parser.add_argument(
+        "--mash",
+        type=int,
+        default=8,
+        help="Headless spoon or scavenger mash interval in frames, default 8",
+    )
+    parser.add_argument(
+        "--sports",
+        type=int,
+        default=taiiku_mod.NEW_GAME_SPORTS,
+        help="Sports stat for spoon relay or scavenger, default new-game 40",
     )
     parser.add_argument(
         "--hub",
@@ -1018,7 +1367,21 @@ def main(argv: list[str] | None = None) -> int:
                 given_name=args.given_name if args.start or args.surname else "",
                 nickname=args.nickname,
             )
+        elif args.minigame is not None:
+            session = load_minigame(
+                Path(args.dump),
+                Path(args.dict),
+                None if args.minigame == "catalogue" else args.minigame,
+                args.choice,
+                args.club,
+                args.mash,
+                args.sports,
+                bool(args.headless),
+            )
+            session["sports"] = args.sports
         elif args.scene is not None:
+            if args.choice not in (None, 0, 1):
+                raise HostError("--choice for a scene must be 0 or 1")
             session = load_scene(
                 Path(args.dump),
                 Path(args.dict),
@@ -1045,6 +1408,8 @@ def main(argv: list[str] | None = None) -> int:
         tim.TimError,
         gfx.GfxError,
         hub_mod.HubError,
+        minigame_mod.MinigameError,
+        taiiku_mod.TaiikuError,
         calendar_mod.CalendarError,
         stats_mod.StatsError,
         cdda.CddaError,
@@ -1061,6 +1426,21 @@ def main(argv: list[str] | None = None) -> int:
         print(format_hub(session), flush=True)
         if not args.headless:
             show_hub_window(session)
+    elif args.minigame is not None:
+        print(format_minigame(session), flush=True)
+        if not args.headless:
+            if (
+                session["minigame"]["id"] == "sports-day"
+                and session["minigame"].get("choice") == 0
+            ):
+                play_spoon_window(session)
+            elif (
+                session["minigame"]["id"] == "sports-day"
+                and session["minigame"].get("choice") == 1
+            ):
+                play_scavenger_window(session)
+            else:
+                show_minigame_window(session)
     elif args.boot:
         print(format_boot(session), flush=True)
         if not args.headless:

@@ -1,0 +1,235 @@
+import hashlib
+import io
+import sys
+import tempfile
+import unittest
+from contextlib import redirect_stdout
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+RUNTIME = ROOT / "runtime"
+TOOLS = ROOT / "tools"
+if str(RUNTIME) not in sys.path:
+    sys.path.insert(0, str(RUNTIME))
+if str(TOOLS) not in sys.path:
+    sys.path.insert(0, str(TOOLS))
+
+import disc
+import host
+import minigame
+import serifu
+import session
+import taiiku
+
+REV4_CUE = (
+    ROOT
+    / "source"
+    / "japan-rev4"
+    / "Tokimeki Memorial - Forever with You (Japan) (Rev 4).cue"
+)
+
+
+def sha1_file(path: Path) -> str:
+    digest = hashlib.sha1()
+    with path.open("rb") as handle:
+        while True:
+            chunk = handle.read(1024 * 1024)
+            if not chunk:
+                break
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+class Rev4MinigameTests(unittest.TestCase):
+    @unittest.skipUnless(REV4_CUE.exists(), "local Rev 4 dump is not present")
+    def test_catalogue_loads_dump_minigame_files(self) -> None:
+        with disc.DiscImage.open(REV4_CUE) as image:
+            games = minigame.catalogue(image)
+        ids = [game["id"] for game in games]
+        self.assertEqual(
+            ids,
+            [
+                "sports-day",
+                "folk-dance",
+                "practice-match",
+                "twinbee",
+                "fortune",
+                "goldfish",
+                "shooting",
+                "rpg-battle",
+                "taco",
+            ],
+        )
+        sports = next(game for game in games if game["id"] == "sports-day")
+        self.assertEqual(sports["rules"], "spoon_and_scavenger")
+        self.assertEqual(sports["overlay_map"], "confirmed")
+        self.assertTrue(
+            all(
+                game["rules"] == "not_confirmed"
+                for game in games
+                if game["id"] != "sports-day"
+            )
+        )
+        taco = next(game for game in games if game["id"] == "taco")
+        self.assertEqual(taco["overlay_map"], "confirmed")
+
+    @unittest.skipUnless(REV4_CUE.exists(), "local Rev 4 dump is not present")
+    def test_sports_day_menu_keeps_choice_separator(self) -> None:
+        dictionary = serifu.load_dictionary(ROOT / "translations" / "en-GB")
+        with disc.DiscImage.open(REV4_CUE) as image:
+            played = minigame.load_sports_day(image, dictionary)
+            raw = image.read_file("/CDROM/TAIIKU/TAI_TX.BIN")
+        menu = raw[0x2E : raw.find(b"\x00", 0x2E)]
+        self.assertIn(0x71, menu)
+        self.assertEqual(played["prompt"]["id"], "88de5afe22907552")
+        self.assertEqual(played["prompt"]["language"], "en")
+        self.assertEqual(
+            played["choices_a"],
+            ["Spoon relay", "Scavenger hunt", "Enter a different event"],
+        )
+        self.assertEqual(
+            played["choices_b"],
+            ["Three-legged race", "Ball rolling", "Enter a different event"],
+        )
+
+    @unittest.skipUnless(REV4_CUE.exists(), "local Rev 4 dump is not present")
+    def test_sports_day_choice_and_japanese_fallback(self) -> None:
+        with disc.DiscImage.open(REV4_CUE) as image:
+            chosen = minigame.load_sports_day(image, {}, 0, run_race=False)
+            other = minigame.load_sports_day(image, {}, 2)
+        self.assertTrue(chosen["prompt"]["fallback"])
+        self.assertIn("スプーンリレー", chosen["choices_a"][0])
+        self.assertEqual(chosen["selected"], chosen["choices_a"][0])
+        self.assertEqual(other["menu"], "b")
+        self.assertIn("二人三脚", other["choices_b"][0])
+
+    @unittest.skipUnless(REV4_CUE.exists(), "local Rev 4 dump is not present")
+    def test_practice_twinbee_and_taco_text(self) -> None:
+        dictionary = serifu.load_dictionary(ROOT / "translations" / "en-GB")
+        with disc.DiscImage.open(REV4_CUE) as image:
+            baseball = minigame.load_practice_match(image, dictionary, "baseball")
+            soccer = minigame.load_practice_match(image, dictionary, "soccer")
+            twinbee = minigame.load_twinbee(image, dictionary)
+            taco = minigame.load_taco(image, dictionary)
+        self.assertEqual(baseball["lines"][0]["id"], "fcf096537d9fd4d9")
+        self.assertIn("baseball", baseball["lines"][0]["text"].lower())
+        self.assertEqual(soccer["lines"][0]["id"], "c0ddfdb2768845d5")
+        self.assertEqual(twinbee["lines"][1]["id"], "67a5f1f0f9af8a89")
+        self.assertIn("four bosses", twinbee["lines"][1]["text"])
+        self.assertEqual(taco["lines"][0]["text"], "GAME START")
+        self.assertEqual(taco["lines"][-1]["text"], "GAME OVER")
+
+    @unittest.skipUnless(REV4_CUE.exists(), "local Rev 4 dump is not present")
+    def test_host_headless_minigame_leaves_dump_unchanged(self) -> None:
+        track1 = REV4_CUE.with_name(
+            "Tokimeki Memorial - Forever with You (Japan) (Rev 4) (Track 1).bin"
+        )
+        before = sha1_file(track1)
+        loaded = session.load_minigame(REV4_CUE, name="sports-day", choice=1)
+        self.assertEqual(loaded["minigame"]["selected"], "Scavenger hunt")
+        self.assertTrue(loaded["minigame"]["race"]["finished"])
+        self.assertEqual(loaded["minigame"]["race"]["gain"], 256)
+        self.assertTrue(loaded["dump_unchanged"])
+        buffer = io.StringIO()
+        with redirect_stdout(buffer):
+            code = host.main(
+                [
+                    "--dump",
+                    str(REV4_CUE),
+                    "--minigame",
+                    "twinbee",
+                    "--headless",
+                ]
+            )
+        self.assertEqual(code, 0)
+        output = buffer.getvalue()
+        self.assertIn("minigame: twinbee", output)
+        self.assertIn("minigame_rules: not_confirmed", output)
+        scavenger = io.StringIO()
+        with redirect_stdout(scavenger):
+            code = host.main(
+                [
+                    "--dump",
+                    str(REV4_CUE),
+                    "--minigame",
+                    "sports-day",
+                    "--choice",
+                    "1",
+                    "--headless",
+                ]
+            )
+        self.assertEqual(code, 0)
+        scavenger_out = scavenger.getvalue()
+        self.assertIn("minigame_selected: Scavenger hunt", scavenger_out)
+        self.assertIn("minigame_race_finished: yes", scavenger_out)
+        self.assertIn("dump_unchanged: yes", scavenger_out)
+        spoon = io.StringIO()
+        with redirect_stdout(spoon):
+            code = host.main(
+                [
+                    "--dump",
+                    str(REV4_CUE),
+                    "--minigame",
+                    "sports-day",
+                    "--choice",
+                    "0",
+                    "--headless",
+                ]
+            )
+        self.assertEqual(code, 0)
+        spoon_out = spoon.getvalue()
+        self.assertIn("minigame_selected: Spoon relay", spoon_out)
+        self.assertIn("minigame_rules: spoon_run", spoon_out)
+        self.assertIn("minigame_race_finished: yes", spoon_out)
+        self.assertIn("four bosses", output)
+        self.assertIn("dump_unchanged: yes", output)
+        with tempfile.TemporaryDirectory() as folder:
+            fallback = session.load_minigame(
+                REV4_CUE, Path(folder), name="sports-day"
+            )
+        self.assertEqual(fallback["minigame"]["prompt"]["language"], "ja")
+        self.assertEqual(sha1_file(track1), before)
+
+    @unittest.skipUnless(REV4_CUE.exists(), "local Rev 4 dump is not present")
+    def test_unknown_minigame_is_refused(self) -> None:
+        with self.assertRaises(minigame.MinigameError):
+            session.load_minigame(REV4_CUE, name="not-a-game")
+
+    @unittest.skipUnless(REV4_CUE.exists(), "local Rev 4 dump is not present")
+    def test_scavenger_tables_and_mash_finish(self) -> None:
+        with disc.DiscImage.open(REV4_CUE) as image:
+            overlay = taiiku.load_overlay(image)
+            mashed = taiiku.run_scavenger(image, mash_every=8)
+            idle = taiiku.run_scavenger(image, mash_every=0, max_frames=400)
+        self.assertEqual(taiiku.read_words(overlay, taiiku.CPU_ACCEL_ADDR, 3), [0x1C00, 0x2000, 0x1800])
+        self.assertEqual(taiiku.read_words(overlay, taiiku.CPU_VMAX_ADDR, 3), [0x1E000, 0x1F000, 0x1C000])
+        self.assertEqual(taiiku.read_halfs(overlay, taiiku.CPU_THRESH_ADDR, 3), [624, 624, 624])
+        self.assertEqual(taiiku.read_halfs(overlay, taiiku.GOAL_TBL_ADDR, 4), [5120, 5120, 5104, 112])
+        self.assertEqual(taiiku.kari_gain(40), (256, 0x18000))
+        self.assertTrue(mashed["finished"])
+        self.assertIn(1, mashed["rank"])
+        self.assertFalse(idle["finished"])
+        self.assertEqual(idle["scroll"], 0)
+
+    @unittest.skipUnless(REV4_CUE.exists(), "local Rev 4 dump is not present")
+    def test_spoon_tables_and_mash_finish(self) -> None:
+        with disc.DiscImage.open(REV4_CUE) as image:
+            overlay = taiiku.load_overlay(image)
+            mashed = taiiku.run_spoon(image, mash_every=8)
+            idle = taiiku.run_spoon(image, mash_every=0, max_frames=400)
+            chosen = minigame.load_sports_day(image, serifu.load_dictionary(ROOT / "translations" / "en-GB"), 0)
+        self.assertEqual(taiiku.read_words(overlay, taiiku.SPOON_CPU_ACCEL_ADDR, 3), [8192, 8704, 7680])
+        self.assertEqual(taiiku.read_words(overlay, taiiku.SPOON_CPU_VMAX_ADDR, 3), [0x1E000, 0x1F000, 0x1C000])
+        self.assertEqual(taiiku.read_halfs(overlay, taiiku.SPOON_GOAL_TBL_ADDR, 4), [5120, 5120, 5104, 112])
+        self.assertEqual(taiiku.read_halfs(overlay, taiiku.SPOON_POSE_NEUTRAL, 8), [3, 2, 0, 1, 2, 4, 5, 6])
+        self.assertTrue(mashed["finished"])
+        self.assertIn(1, mashed["rank"])
+        self.assertFalse(idle["finished"])
+        self.assertEqual(idle["scroll"], 0)
+        self.assertEqual(chosen["selected"], "Spoon relay")
+        self.assertEqual(chosen["rules"], "spoon_run")
+        self.assertTrue(chosen["race"]["finished"])
+
+
+if __name__ == "__main__":
+    unittest.main()
