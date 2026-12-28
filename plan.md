@@ -370,7 +370,9 @@ slots from player X/Y, and accepts pad trigger `0x20` after 41 frames.
 The scavenger intro at overlay `0x2710` waits on EXE fade
 `0x800862D0` and 91 frames, then mashes until scroll 320. Borrow
 auto-scroll adds `0x18000` until 640. The return stretch at `0x2F00`
-mashes until scroll 1025 and the dump finish check. Sports-day text is in `TAIIKU/TAI_TX.BIN`,
+mashes until scroll 1025 and the dump finish check. Results at
+`0x3104` write girl fields `0x1C2` and `0x1BE`, then aftermath
+`0x1494` leaves the scavenger. Sports-day text is in `TAIIKU/TAI_TX.BIN`,
 practice-match text is in `SHIAI/SIAI_TX.BIN`, TwinBee instructions
 are in `BUNKA/TWINBEE.BIN`, and `TACO.EXN` holds GAME START, SCORES,
 and GAME OVER. Sports-day choices use `0x71`. Overlay mapping for
@@ -378,9 +380,25 @@ BUNKASAI and EN_NICHI is Highly likely from directory names.
 Practice-match overlay identity is not Confirmed.
 
 - [x] Identify minigame entry points from the dump
-- [ ] Transpose each minigame without rewriting its rules
 - [x] Keep minigame text on the dictionary path
-- [ ] Verify each minigame against original behaviour
+- [x] Play the sports-day menus from dump text
+- [x] Transpose the spoon-relay loop
+- [x] Transpose the scavenger intro, borrow walk, and return stretch
+- [x] Transpose the three-legged loop
+- [x] Transpose the ball-rolling player loop
+- [x] Transpose the scavenger `0x3104` results loop and `0x1494` aftermath
+- [ ] Transpose ball-rolling partner balls and the dump setup/countdown
+- [ ] Confirm spoon-relay CPU balance visuals from the dump
+- [ ] Identify the practice-match overlay from the dump
+- [ ] Transpose the five club practice-match loops
+- [ ] Transpose the folk-dance loop
+- [ ] Transpose the TwinBee loop
+- [ ] Transpose the fortune loop
+- [ ] Transpose the goldfish loop
+- [ ] Transpose the shooting-gallery loop
+- [ ] Transpose the RPG battle loop
+- [ ] Transpose the TACO loop
+- [ ] Verify each finished minigame against dump and runtime behaviour
 
 **Done when:** every original minigame can be started and finished on PC.
 
@@ -388,17 +406,21 @@ Practice-match overlay identity is not Confirmed.
 `--minigame sports-day` opens the sports-festival menu from dump
 text, keeps the `0x71` choices, and uses the dictionary with Japanese
 fallback. `--choice 0` runs the spoon-relay loop, `--choice 1`
-runs the scavenger intro, borrow walk, and return stretch,
-`--choice 2 --event 0` runs the three-legged loop, and
-`--choice 2 --event 1` runs ball rolling from `TAIIKU.EXN`; those
-four can finish. TwinBee instructions, practice-match day text, and
+runs the scavenger intro, borrow walk, return stretch, `0x3104`
+results, and `0x1494` aftermath, `--choice 2 --event 0` runs the
+three-legged loop, and `--choice 2 --event 1` runs ball rolling
+from `TAIIKU.EXN`; those four can finish. A successful new-game
+scavenger adds +1 to girl 0 field `0x1C2` and +6 to girls 0–12
+field `0x1BE`. TwinBee instructions, practice-match day text, and
 TACO menu labels follow the same path. The dump stays unchanged.
-The scavenger `0x3104` results loop and the other minigame loops
-are not Confirmed, so this phase is not Done. CPU fall frames use a
-host RNG seed in place of BIOS `rand`, so exact CPU stumble timing
-is Possible rather than Confirmed. Partner balls in ball rolling
-are not Confirmed. Fade-timer frame counts assume one host frame
-per EXE clock tick, which is Highly likely.
+The other minigame loops are not Confirmed, so this phase is not
+Done. CPU fall frames use a host RNG seed in place of BIOS `rand`,
+so exact CPU stumble timing is Possible rather than Confirmed.
+Partner balls in ball rolling are not Confirmed. Fade-timer frame
+counts assume one host frame per EXE clock tick, which is Highly
+likely. Results sprite Y for sprites 31–33 uses the race runner
+screen Y, which is Possible. Aftermath helper duration and the
+CD-ready frame are not Confirmed.
 
 ## Phase 12 — Saves and name entry
 
@@ -523,3 +545,6 @@ Confirmed, Highly likely, Possible, or Speculation.
 
 The sibling folder `../Tokimeki Memorial Forever with You` is the Rev 4
 evidence base. Do not copy its extracted files into this repository.
+
+[docs/README.md](docs/README.md) is the map of dump findings and the
+runtime file that transposes each piece.

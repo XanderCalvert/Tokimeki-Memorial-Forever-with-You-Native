@@ -13,8 +13,9 @@ This repository stores tools, hashes, and project rules. It does not ship
 disc images, extracted files, BIOS files, or Japanese script dumps.
 
 Read [MANIFEST.md](MANIFEST.md) for the goals, [plan.md](plan.md) for the
-living phases through a full player-facing PC build, and
-[AGENTS.md](AGENTS.md) for the working rules.
+living phases through a full player-facing PC build, [docs/README.md](docs/README.md)
+for how the Rev 4 game is put together, and [AGENTS.md](AGENTS.md) for
+the working rules.
 
 ## Why this exists
 
@@ -39,7 +40,7 @@ dump GEKO conversation tables for that first encounter. `--minigame`
 lists dump minigames and can open the sports-day menu, TwinBee
 instructions, practice-match text, and TACO overlay labels.
 `--minigame sports-day --choice 0` runs the spoon-relay loop,
-`--choice 1` runs the scavenger intro, borrow walk, and return stretch, `--choice 2 --event 0`
+`--choice 1` runs the scavenger intro, borrow walk, return stretch, results, and aftermath, `--choice 2 --event 0`
 runs the three-legged loop, and `--choice 2 --event 1` runs ball
 rolling. Longer English wraps and pages in a PC
 text box. Unknown dumps are refused. The dump stays unchanged. Other
@@ -100,7 +101,7 @@ on 95-04-04 with dump stats and art. Pass `--command rest` or another
 dump command to advance a day. `--minigame` lists dump minigames;
 `--minigame sports-day` opens the sports-festival event menu from
 `TAIIKU/TAI_TX.BIN`. Pass `--choice 0` to run spoon relay. Pass
-`--choice 1` to run the scavenger intro, borrow walk, and return stretch from `TAIIKU.EXN`. Pass
+`--choice 1` to run the scavenger intro, borrow walk, return stretch, results, and aftermath from `TAIIKU.EXN`. Pass
 `--choice 2 --event 0` to run the three-legged loop. Pass
 `--choice 2 --event 1` to run ball rolling. Headless races
 use `--mash 8` by default.
@@ -133,7 +134,7 @@ python -m unittest discover -s tools -p "test_*.py"
 | `tools/check_sources.py` | Identify every dump kept in `source/` |
 | `tools/read_disc_file.py` | Read one named file from a dump |
 | `tools/lookup_unit.py` | Resolve one dialogue unit by ID |
-| `docs/` | Disc notes and architecture |
+| `docs/` | Game map, dump identities, and evidence notes |
 | `translations/` | Community dictionaries |
 | `runtime/host.py` | Native host for a player-supplied dump |
 | `runtime/boot.py` | Rev 4 boot, title, name entry, and opening |
