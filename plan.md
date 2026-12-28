@@ -392,7 +392,7 @@ Practice matches load `RENSYU.EXN`. Sports day starts from
 - [x] Pay sports-day placings and keep them in a save
 - [x] Start sports day from its calendar day in the hub
 - [x] Identify the practice-match overlay from the dump
-- [ ] Transpose the five club practice-match loops
+- [x] Transpose the five club practice-match loops
 - [ ] Transpose the folk-dance loop
 - [ ] Transpose the TwinBee loop
 - [ ] Transpose the fortune loop
@@ -414,10 +414,11 @@ three-legged loop, and `--choice 2 --event 1` runs ball rolling
 from `TAIIKU.EXN`; those four finish, pay the dump's placing rewards,
 and can read and update a save with `--load` and `--save`. The hub
 starts that sports-day menu on 95-06-03, 96-06-01, and 97-06-07.
-Practice-match catalogue identity is `RENSYU.EXN`. TwinBee instructions, practice-match day text, and
-TACO menu labels follow the same path. The dump stays unchanged.
-The other minigame loops are not Confirmed, so this phase is not
-Done. CPU fall frames use a host RNG seed in place of BIOS `rand`,
+`--minigame practice-match --club` runs each of the five club matches
+from `RENSYU.EXN`, finishes, and pays the dump rewards. TwinBee
+instructions and TACO menu labels follow the same path. The dump stays
+unchanged. The other minigame loops are not Confirmed, so this phase is
+not Done. CPU fall frames use a host RNG seed in place of BIOS `rand`,
 so exact CPU stumble timing is Possible rather than Confirmed.
 Fade-timer frame counts assume one host frame per EXE clock tick,
 which is Highly likely. Aftermath helper duration and the

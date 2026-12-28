@@ -272,6 +272,9 @@ def load_minigame(
         girls = saved["girls"] if saved else taiiku_mod.new_game_girls()
     if condition is None:
         condition = saved["condition"] if saved else 0
+    shown = stats_mod.displayed(saved["stats"]) if saved else list(stats_mod.START_STATS)
+    guts = shown[stats_mod.STAT_NAMES.index("guts")]
+    stress = shown[stats_mod.STAT_NAMES.index("stress")]
     with disc.DiscImage.open(dump_path) as image:
         played = minigame_mod.load_minigame(
             image,
@@ -286,7 +289,16 @@ def load_minigame(
             condition=condition,
             girls=girls,
             partner=partner,
+            guts=guts,
+            stress=stress,
         )
+    match = played.get("match")
+    if saved and match:
+        saved["stats"][stats_mod.STAT_NAMES.index("guts")] += match["guts_delta"] << stats_mod.FIXED_SHIFT
+        saved["stats"][stats_mod.STAT_NAMES.index("stress")] += (
+            match["stress_delta"] << stats_mod.FIXED_SHIFT
+        )
+        saved["girls"] = match["girls"]
     after = dump_hashes(dump_path)
     if before != after:
         raise HostError("dump changed while loading")

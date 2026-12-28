@@ -347,6 +347,16 @@ def format_minigame(session: dict) -> str:
                 lines.append(f"minigame_result_girl: {race['result_girl']}")
                 lines.append(f"minigame_result_1c2: {race['girl_1c2']}")
                 lines.append(f"minigame_result_1be: {race['result_delta_1be']}")
+    match = played.get("match")
+    if match:
+        lines.append(f"minigame_club: {match['club']}")
+        lines.append(f"minigame_bank: {match['bank']}")
+        lines.append(f"minigame_tier: {match['tier']}")
+        lines.append(f"minigame_won: {'yes' if match['won'] else 'no'}")
+        lines.append(f"minigame_finished: {'yes' if match['finished'] else 'no'}")
+        lines.append(f"minigame_guts: {match['guts']}")
+        lines.append(f"minigame_stress: {match['stress']}")
+        lines.append(f"minigame_girl_1be: {match['girl_1be']}")
     for line in played.get("lines") or []:
         lines.append(
             f"minigame_line: {line['id']} language={line['language']} {line['text']}"
@@ -380,7 +390,7 @@ def show_minigame_window(session: dict) -> None:
     buttons.pack(fill=tk.X, pady=(8, 0))
     note = ttk.Label(
         frame,
-        text="Dump minigame text. Spoon relay, scavenger hunt, three-legged, and ball rolling run dump TAIIKU loops.",
+        text="Dump minigame text. Sports-day loops run from TAIIKU.EXN. Club practice matches run from RENSYU.EXN.",
     )
     note.pack(anchor=tk.W, pady=(8, 0))
     ttk.Button(frame, text="Close", command=root.destroy).pack(anchor=tk.E, pady=(8, 0))
@@ -435,6 +445,13 @@ def show_minigame_window(session: dict) -> None:
         else:
             for line in played.get("lines") or []:
                 chunks.append(line["text"])
+            match = played.get("match")
+            if match:
+                result = "won" if match["won"] else "lost"
+                chunks.append(
+                    f"{match['club']} practice match {result}. "
+                    f"Tier {match['tier']}. Guts {match['guts']}, stress {match['stress']}."
+                )
             if played.get("note"):
                 chunks.append(played["note"])
         body.configure(text="\n".join(chunks))

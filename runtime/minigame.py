@@ -6,8 +6,10 @@ match text lives in `SHIAI/SIAI_TX.BIN`; TwinBee instructions live in
 `BUNKA/TWINBEE.BIN`; `TACO.EXN` holds GAME START, SCORES, and GAME OVER.
 Spoon-relay, scavenger, three-legged, and ball-roll physics come from
 `TAIIKU.EXN`. Scavenger results write dump girl fields, then the
-aftermath leaves the event. Practice matches load `RENSYU.EXN`. Other
-race, match, shooter, and stall loops are not Confirmed yet.
+aftermath leaves the event. Practice matches load `RENSYU.EXN` and
+resolve each club from the club record, threshold table, and result
+writes in that overlay. Other race, shooter, and stall loops are not
+Confirmed yet.
 """
 from __future__ import annotations
 
@@ -25,6 +27,7 @@ if str(RUNTIME) not in sys.path:
 import disc
 import serifu
 import strings
+import rensyu
 import taiiku
 import tama
 
@@ -100,7 +103,7 @@ CATALOGUE = (
             "/CDROM/SHIAI/SIAI_S.BIN",
             "/CDROM/SHIAI/SIAI_B.BIN",
         ),
-        "rules": "not_confirmed",
+        "rules": "five_club_matches",
     },
     {
         "id": "twinbee",
@@ -382,6 +385,13 @@ def load_practice_match(
     image: disc.DiscImage,
     dictionary: dict[str, dict],
     club: str = "baseball",
+    girls: list[dict] | None = None,
+    guts: int = rensyu.GUTS_START,
+    stress: int = rensyu.STRESS_START,
+    records: list[dict] | None = None,
+    partner: int = rensyu.PARTNER_NONE,
+    seed: int = 1,
+    run_match: bool = True,
 ) -> dict:
     clubs = dict(PRACTICE_CLUBS)
     if club not in clubs:
@@ -390,16 +400,39 @@ def load_practice_match(
     day = resolve_bank_string(PRACTICE_SOURCE, data, clubs[club], dictionary)
     opponent = resolve_bank_string(PRACTICE_SOURCE, data, PRACTICE_OPPONENT, dictionary)
     start = resolve_bank_string(PRACTICE_SOURCE, data, PRACTICE_START, dictionary)
-    return {
+    overlay = rensyu.load_overlay(image)
+    bank = rensyu.CLUB_BY_NAME[club][3]
+    image.read_file(bank)
+    payload = {
         "id": "practice-match",
         "club": club,
         "lines": [day, opponent, start],
-        "rules": "not_confirmed",
-        "overlay": "/CDROM/EXEDIR/RENSYU.EXN",
+        "rules": "five_club_matches",
+        "overlay": rensyu.OVERLAY_PATH,
         "overlay_map": "confirmed",
         "text": PRACTICE_PATH,
-        "note": "practice-match text loads from the dump; RENSYU.EXN is the match overlay; the match loop is not Confirmed",
+        "bank": bank,
+        "note": (
+            "practice-match text loads from the dump; RENSYU.EXN resolves the "
+            "club record against the threshold table and writes the dump rewards"
+        ),
     }
+    if run_match:
+        try:
+            payload["match"] = rensyu.play_match(
+                overlay,
+                club,
+                records=records,
+                girls=girls,
+                guts=guts,
+                stress=stress,
+                partner=partner,
+                seed=seed,
+            )
+        except rensyu.RensyuError as exc:
+            raise MinigameError(str(exc)) from exc
+        payload["girls"] = payload["match"]["girls"]
+    return payload
 
 
 def load_twinbee(image: disc.DiscImage, dictionary: dict[str, dict]) -> dict:
@@ -468,6 +501,9 @@ def load_minigame(
     condition: int = 0,
     girls: list[dict] | None = None,
     partner: int = 0,
+    guts: int = rensyu.GUTS_START,
+    stress: int = rensyu.STRESS_START,
+    seed: int = 1,
 ) -> dict:
     games = catalogue(image)
     if not name or name == "catalogue":
@@ -475,7 +511,7 @@ def load_minigame(
             "id": "catalogue",
             "games": games,
             "rules": "not_confirmed",
-            "note": "Rev 4 minigame files are on the dump; spoon relay, scavenger, three-legged, and ball rolling can finish",
+            "note": "Rev 4 minigame files are on the dump; spoon relay, scavenger, three-legged, ball rolling, and the five club practice matches can finish",
         }
     known = {item["id"] for item in games}
     if name not in known:
@@ -494,7 +530,17 @@ def load_minigame(
             partner=partner,
         )
     elif name == "practice-match":
-        played = load_practice_match(image, dictionary, club)
+        played = load_practice_match(
+            image,
+            dictionary,
+            club,
+            girls=girls,
+            guts=guts,
+            stress=stress,
+            partner=rensyu.PARTNER_NONE,
+            seed=seed,
+            run_match=True,
+        )
     elif name == "twinbee":
         played = load_twinbee(image, dictionary)
     elif name == "taco":

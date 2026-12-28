@@ -39,16 +39,17 @@ commands, and shows dictionary-backed prompts. On 95-06-03 it starts
 the sports-day menu. `--scene` now walks the
 dump GEKO conversation tables for that first encounter. `--minigame`
 lists dump minigames and can open the sports-day menu, TwinBee
-instructions, practice-match text from `RENSYU.EXN`, and TACO overlay
-labels.
+instructions, and TACO overlay labels. `--minigame practice-match`
+runs the five club matches from `RENSYU.EXN`.
 `--minigame sports-day --choice 0` runs the spoon-relay loop,
 `--choice 1` runs the scavenger intro, borrow walk, return stretch, results, and aftermath, `--choice 2 --event 0`
 runs the three-legged loop, and `--choice 2 --event 1` runs ball
-rolling. Add `--load N` to use a save's stats and girls, and `--save N`
-to keep the result. Longer English wraps and pages in a PC
-text box. Unknown dumps are refused. The dump stays unchanged. Other
-minigame loops are not Confirmed yet. See [plan.md](plan.md) for the
-later phases.
+rolling. `--minigame practice-match --club baseball` finishes a club
+match and pays the dump rewards. Add `--load N` to use a save's stats
+and girls, and `--save N` to keep the result. Longer English wraps and
+pages in a PC text box. Unknown dumps are refused. The dump stays
+unchanged. Other minigame loops are not Confirmed yet. See [plan.md](plan.md)
+for the later phases.
 
 - known dump identities in [`data/discs.json`](data/discs.json)
 - a checker that identifies dumps kept in `source/`

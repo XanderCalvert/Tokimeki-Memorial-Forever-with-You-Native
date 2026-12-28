@@ -18,8 +18,10 @@ if str(TOOLS) not in sys.path:
 import disc
 import host
 import minigame
+import rensyu
 import serifu
 import session
+import stats
 import taiiku
 import tama
 
@@ -69,9 +71,11 @@ class Rev4MinigameTests(unittest.TestCase):
             all(
                 game["rules"] == "not_confirmed"
                 for game in games
-                if game["id"] != "sports-day"
+                if game["id"] not in {"sports-day", "practice-match"}
             )
         )
+        practice_rules = next(game for game in games if game["id"] == "practice-match")
+        self.assertEqual(practice_rules["rules"], "five_club_matches")
         taco = next(game for game in games if game["id"] == "taco")
         self.assertEqual(taco["overlay_map"], "confirmed")
         practice = next(game for game in games if game["id"] == "practice-match")
@@ -121,6 +125,12 @@ class Rev4MinigameTests(unittest.TestCase):
         self.assertEqual(baseball["lines"][0]["id"], "fcf096537d9fd4d9")
         self.assertIn("baseball", baseball["lines"][0]["text"].lower())
         self.assertEqual(soccer["lines"][0]["id"], "c0ddfdb2768845d5")
+        self.assertEqual(baseball["rules"], "five_club_matches")
+        self.assertTrue(baseball["match"]["finished"])
+        self.assertFalse(baseball["match"]["won"])
+        self.assertEqual(baseball["match"]["tier"], 1)
+        self.assertEqual(baseball["match"]["guts"], 15)
+        self.assertEqual(baseball["match"]["stress"], 10)
         self.assertEqual(twinbee["lines"][1]["id"], "67a5f1f0f9af8a89")
         self.assertIn("four bosses", twinbee["lines"][1]["text"])
         self.assertEqual(taco["lines"][0]["text"], "GAME START")
@@ -508,6 +518,63 @@ class Rev4MinigameTests(unittest.TestCase):
         unsaved = session.load_minigame(REV4_CUE, name="sports-day", run_race=False)
         with self.assertRaises(session.HostError):
             session.save_minigame(unsaved, 1)
+
+    @unittest.skipUnless(REV4_CUE.exists(), "local Rev 4 dump is not present")
+    def test_five_club_practice_matches_finish(self) -> None:
+        with disc.DiscImage.open(REV4_CUE) as image:
+            overlay = rensyu.load_overlay(image)
+            self.assertEqual(rensyu.read_thresholds(overlay), [30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330])
+            for name, club, slot, bank, lba, sectors in rensyu.CLUBS:
+                image.read_file(bank)
+                girls = taiiku.new_game_girls()
+                lost = rensyu.play_match(overlay, name, girls=girls, seed=1)
+                self.assertEqual(lost["club_nibble"], club)
+                self.assertEqual(lost["slot"], slot)
+                self.assertEqual(lost["lba"], lba)
+                self.assertEqual(lost["sectors"], sectors)
+                self.assertTrue(lost["finished"])
+                self.assertFalse(lost["won"])
+                self.assertEqual(lost["tier"], 1)
+                self.assertEqual(lost["guts"], 15)
+                self.assertEqual(lost["stress"], 10)
+                self.assertEqual(girls[0]["field_1be"], 0)
+                records = rensyu.new_game_records()
+                records[club]["strength"] = 30
+                won_girls = taiiku.new_game_girls()
+                won = rensyu.play_match(overlay, name, records=records, girls=won_girls, seed=1)
+                self.assertTrue(won["won"])
+                self.assertEqual(won["tier"], 3)
+                self.assertEqual(won["wins_after"], 1)
+                self.assertEqual([girl["field_1be"] for girl in won_girls[:13]], [2] * 13)
+                self.assertEqual(won_girls[13]["field_1be"], 0)
+        output = io.StringIO()
+        with redirect_stdout(output):
+            code = host.main(["--dump", str(REV4_CUE), "--minigame", "practice-match", "--club", "swim", "--headless"])
+        self.assertEqual(code, 0)
+        text = output.getvalue()
+        self.assertIn("minigame_club: swim", text)
+        self.assertIn("minigame_finished: yes", text)
+        self.assertIn("minigame_won: no", text)
+
+    @unittest.skipUnless(REV4_CUE.exists(), "local Rev 4 dump is not present")
+    def test_practice_match_updates_a_save(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            saves = Path(folder)
+            hub = session.load_hub(
+                REV4_CUE, save_dir=saves, names={"surname": "Alex", "given_name": "Sam", "nickname": "Al"}
+            )
+            session.save_hub(hub, 3)
+            played = session.load_minigame(
+                REV4_CUE, name="practice-match", club="baseball", load_slot=3, save_dir=saves
+            )
+            self.assertFalse(played["minigame"]["match"]["won"])
+            session.save_minigame(played, 4)
+            after = session.load_hub(REV4_CUE, load_slot=4, save_dir=saves)
+            kept = session.load_hub(REV4_CUE, load_slot=3, save_dir=saves)
+        values = stats.displayed(after["game"]["stats"])
+        self.assertEqual(values[stats.STAT_NAMES.index("guts")], 15)
+        self.assertEqual(values[stats.STAT_NAMES.index("stress")], 10)
+        self.assertEqual(stats.displayed(kept["game"]["stats"])[stats.STAT_NAMES.index("guts")], 5)
 
 
 if __name__ == "__main__":
