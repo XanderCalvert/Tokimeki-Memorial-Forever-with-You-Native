@@ -9,7 +9,7 @@ dictionary, with Japanese fallback.
 
 | ID | Overlay map | Text / files | Rules on PC |
 |---|---|---|---|
-| `sports-day` | Confirmed `TAIIKU.EXN` | `TAIIKU/TAI_TX.BIN`, spoon/kari/ninin/tama banks | Four loops can finish |
+| `sports-day` | Confirmed `TAIIKU.EXN` | `TAIIKU/TAI_TX.BIN`, spoon/kari/ninin/tama banks | All four events finish and pay their rewards |
 | `folk-dance` | Highly likely `TAIIKU.EXN` | `TAIIKU/F_DANCE.BIN` | Not Confirmed |
 | `practice-match` | Not Confirmed | `SHIAI/SIAI_TX.BIN` and club banks | Not Confirmed |
 | `twinbee` | Highly likely `BUNKASAI.EXN` | `BUNKA/TWINBEE.BIN` | Instructions only |

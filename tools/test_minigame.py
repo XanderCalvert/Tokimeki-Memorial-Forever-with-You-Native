@@ -21,6 +21,7 @@ import minigame
 import serifu
 import session
 import taiiku
+import tama
 
 REV4_CUE = (
     ROOT
@@ -170,7 +171,8 @@ class Rev4MinigameTests(unittest.TestCase):
         self.assertIn("minigame_aftermath_finished: yes", scavenger_out)
         self.assertIn("minigame_result_girl: 0", scavenger_out)
         self.assertIn("minigame_result_1c2: 51", scavenger_out)
-        self.assertIn("minigame_result_1be: 6", scavenger_out)
+        self.assertIn("minigame_race_rank: 3,2,1,4", scavenger_out)
+        self.assertIn("minigame_result_1be: 0", scavenger_out)
         self.assertIn("minigame_race_finished: yes", scavenger_out)
         self.assertIn("dump_unchanged: yes", scavenger_out)
         spoon = io.StringIO()
@@ -232,10 +234,10 @@ class Rev4MinigameTests(unittest.TestCase):
         self.assertTrue(mashed["aftermath_finished"])
         self.assertEqual(mashed["flag_94dc"], 255)
         self.assertEqual(mashed["flag_94ec"], 10)
-        self.assertEqual(mashed["flag_94e0"], 1)
+        self.assertEqual([mashed["flag_94e0"], mashed["flag_94e1"]], mashed["rank"][:2])
         self.assertEqual(mashed["result_girl"], 0)
         self.assertEqual(mashed["girl_1c2"], 51)
-        self.assertEqual(mashed["girl_1be"], [6] * 13)
+        self.assertEqual(mashed["girl_1be"], [0] * 13)
         self.assertEqual(taiiku.read_words(overlay, taiiku.RESULT_GIRL_ADDR, 12)[10], 0)
         self.assertEqual(taiiku.read_halfs(overlay, taiiku.RESULT_MAP_ADDR, 1), [10])
         self.assertIn(1, mashed["rank"])
@@ -323,24 +325,23 @@ class Rev4MinigameTests(unittest.TestCase):
     def test_tama_tables_and_steer_finish(self) -> None:
         with disc.DiscImage.open(REV4_CUE) as image:
             overlay = taiiku.load_overlay(image)
-            table = taiiku.load_rsin_table(image)
-            played = taiiku.run_tama(image)
-            idle = taiiku.run_tama(image, mash_every=0, max_frames=400, auto=False)
+            table = tama.load_rsin_table(image)
+            played = tama.run_tama(image)
+            idle = tama.run_tama(image, mash_every=0, max_frames=400, auto=False)
             chosen = minigame.load_sports_day(
                 image,
                 serifu.load_dictionary(ROOT / "translations" / "en-GB"),
                 2,
                 event=1,
             )
-        self.assertEqual(taiiku.tama_vmax(40), 0x10000)
+        self.assertEqual(tama.vmax_for(40), 0x10000)
         self.assertEqual(table[0], 0)
         self.assertEqual(table[512], 2896)
         self.assertEqual(table[1024], 4096)
         self.assertEqual(struct.unpack_from("<I", overlay, 0x6F0C)[0], 0x3406BA1E)
         self.assertTrue(played["finished"])
-        self.assertIn(1, played["rank"])
+        self.assertIn(0, played["rank"])
         self.assertFalse(idle["finished"])
-        self.assertEqual(idle["scroll"], 0)
         self.assertEqual(chosen["selected"], "Ball rolling")
         self.assertEqual(chosen["rules"], "tama_run")
         self.assertTrue(chosen["race"]["finished"])
@@ -373,6 +374,135 @@ class Rev4MinigameTests(unittest.TestCase):
         self.assertIn("minigame_race_finished: yes", output)
         self.assertIn("dump_unchanged: yes", output)
         self.assertEqual(sha1_file(track1), before)
+
+
+    @unittest.skipUnless(REV4_CUE.exists(), "local Rev 4 dump is not present")
+    def test_ball_rolling_finishes_with_every_partner(self) -> None:
+        with disc.DiscImage.open(REV4_CUE) as image:
+            overlay = taiiku.load_overlay(image)
+            table = tama.load_rsin_table(image)
+        for partner in range(tama.PARTNER_COUNT):
+            with self.subTest(partner=partner):
+                girls = taiiku.new_game_girls()
+                for girl in girls:
+                    girl["eligible"] = True
+                race = tama.TamaRace(overlay, table, 40, 0, partner, girls)
+                while not race.finished and race.frames < taiiku.MAX_FRAMES:
+                    race.tick(*tama.auto_pad(race))
+                self.assertTrue(race.finished)
+                self.assertEqual(sorted(race.snapshot()["rank"]), [0, 1, 2, 3])
+        with self.assertRaises(taiiku.TaiikuError):
+            tama.TamaRace(overlay, table, partner=1)
+
+    @unittest.skipUnless(REV4_CUE.exists(), "local Rev 4 dump is not present")
+    def test_ball_off_the_course_puts_the_team_back(self) -> None:
+        with disc.DiscImage.open(REV4_CUE) as image:
+            overlay = taiiku.load_overlay(image)
+            table = tama.load_rsin_table(image)
+        girls = taiiku.new_game_girls()
+        girls[5]["eligible"] = True
+        race = tama.TamaRace(overlay, table, partner=5, girls=girls)
+        while not race.falls and race.frames < 4000:
+            race.tick(*tama.auto_pad(race))
+        self.assertEqual(race.falls, 1)
+        self.assertNotEqual(race.rail, 0)
+        while race.rail and race.frames < 6000:
+            race.tick()
+        self.assertEqual((race.rail, race.x, race.y, race.ball_x), (0, 32, 48, 0))
+
+    def test_placing_rewards_match_the_dump_tables(self) -> None:
+        girls = taiiku.new_game_girls()
+        taiiku.apply_placing(girls, 1, taiiku.PAIR_REWARDS, partner=0)
+        self.assertEqual(girls[0]["field_1be"], 6)
+        self.assertEqual(girls[0]["field_1c2"], taiiku.GIRL_1C2_START + 10)
+        self.assertEqual([girl["field_1be"] for girl in girls[1:14]], [4] * 12 + [0])
+        taiiku.apply_placing(girls, 2, taiiku.SPOON_REWARDS)
+        self.assertEqual(girls[12]["field_1be"], 7)
+        taiiku.apply_placing(girls, 3, taiiku.PAIR_REWARDS, partner=0)
+        self.assertEqual(girls[12]["field_1be"], 7)
+
+    def test_condition_halves_sports_in_every_event(self) -> None:
+        for bit in (1, 2, 3):
+            self.assertEqual(taiiku.kari_gain(160, bit), taiiku.kari_gain(80))
+            self.assertEqual(taiiku.ninin_gain(200, bit), taiiku.ninin_gain(100))
+            self.assertEqual(tama.vmax_for(160, bit), tama.vmax_for(80))
+        self.assertEqual(taiiku.kari_gain(160, 4), taiiku.kari_gain(160))
+
+    @unittest.skipUnless(REV4_CUE.exists(), "local Rev 4 dump is not present")
+    def test_spoon_ball_drops_without_balance(self) -> None:
+        with disc.DiscImage.open(REV4_CUE) as image:
+            steady = taiiku.run_spoon(image)
+            careless = taiiku.run_spoon(image, auto=False)
+        self.assertEqual(steady["drops"][0], 0)
+        self.assertGreater(careless["drops"][0], 0)
+        self.assertTrue(careless["finished"])
+        self.assertGreater(careless["frames"], steady["frames"])
+
+    @unittest.skipUnless(REV4_CUE.exists(), "local Rev 4 dump is not present")
+    def test_three_legged_wrong_foot_stumbles(self) -> None:
+        with disc.DiscImage.open(REV4_CUE) as image:
+            overlay = taiiku.load_overlay(image)
+
+        def frames(pad_for) -> int:
+            race = taiiku.NininRace(overlay, 200)
+            while not race.finished and race.frames < taiiku.MAX_FRAMES:
+                race.tick(pad_for(race))
+            return race.frames
+
+        clean = frames(taiiku.ninin_auto_pad)
+        both = frames(
+            lambda race: taiiku.PAD_MASK_5 | taiiku.PAD_MASK_A
+            if taiiku.ninin_auto_pad(race)
+            else 0
+        )
+        self.assertLess(clean, 1500)
+        self.assertGreater(both, clean * 2)
+
+    @unittest.skipUnless(REV4_CUE.exists(), "local Rev 4 dump is not present")
+    def test_scavenger_rivals_stop_to_borrow_and_bonus_applies(self) -> None:
+        with disc.DiscImage.open(REV4_CUE) as image:
+            overlay = taiiku.load_overlay(image)
+            strong = taiiku.run_scavenger(image, sports=200)
+        self.assertEqual(taiiku.read_halfs(overlay, taiiku.CPU_WAIT_ADDR, 3), [90, 60, 120])
+        self.assertEqual(taiiku.read_words(overlay, taiiku.BORROW_VMAX_ADDR, 11)[7], 0x800)
+        self.assertEqual(taiiku.read_words(overlay, taiiku.BORROW_VMAX_ADDR, 11)[0], -0x5800)
+        self.assertEqual(taiiku.read_words(overlay, taiiku.BORROW_GAIN_ADDR, 11)[7], 0x500)
+        self.assertEqual(strong["rank"][0], 1)
+        self.assertEqual(strong["girl_1be"], [6] * 13)
+        race = taiiku.KariRace(overlay)
+        stopped = 0
+        for _ in range(3000):
+            race.tick()
+            stopped += race.runners[1].cue
+        self.assertGreater(stopped, 90 + 60 + taiiku.BORROW_RETURN_FRAMES)
+        self.assertEqual([runner.active for runner in race.runners], [0, 1, 1, 1])
+
+    @unittest.skipUnless(REV4_CUE.exists(), "local Rev 4 dump is not present")
+    def test_sports_day_reads_and_updates_a_save(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            saves = Path(folder)
+            hub = session.load_hub(
+                REV4_CUE, save_dir=saves, names={"surname": "Alex", "given_name": "Sam", "nickname": "Al"}
+            )
+            before = [dict(girl) for girl in hub["game"]["girls"]]
+            session.save_hub(hub, 3)
+            played = session.load_minigame(
+                REV4_CUE, name="sports-day", choice=2, event=0, load_slot=3, save_dir=saves
+            )
+            rewards = played["minigame"]["race"]["rewards"]
+            self.assertGreater(rewards["all_1be"], 0)
+            session.save_minigame(played, 4)
+            after = session.load_hub(REV4_CUE, load_slot=4, save_dir=saves)
+            kept = session.load_hub(REV4_CUE, load_slot=3, save_dir=saves)
+        girls = after["game"]["girls"]
+        self.assertEqual(
+            girls[0]["field_1c2"], before[0]["field_1c2"] + rewards["partner_1c2"]
+        )
+        self.assertEqual(girls[5]["field_1be"], before[5]["field_1be"] + rewards["all_1be"])
+        self.assertEqual(kept["game"]["girls"][5]["field_1be"], before[5]["field_1be"])
+        unsaved = session.load_minigame(REV4_CUE, name="sports-day", run_race=False)
+        with self.assertRaises(session.HostError):
+            session.save_minigame(unsaved, 1)
 
 
 if __name__ == "__main__":

@@ -42,7 +42,8 @@ instructions, practice-match text, and TACO overlay labels.
 `--minigame sports-day --choice 0` runs the spoon-relay loop,
 `--choice 1` runs the scavenger intro, borrow walk, return stretch, results, and aftermath, `--choice 2 --event 0`
 runs the three-legged loop, and `--choice 2 --event 1` runs ball
-rolling. Longer English wraps and pages in a PC
+rolling. Add `--load N` to use a save's stats and girls, and `--save N`
+to keep the result. Longer English wraps and pages in a PC
 text box. Unknown dumps are refused. The dump stays unchanged. Other
 minigame loops are not Confirmed yet. See [plan.md](plan.md) for the
 later phases.
@@ -103,7 +104,8 @@ dump command to advance a day. `--minigame` lists dump minigames;
 `TAIIKU/TAI_TX.BIN`. Pass `--choice 0` to run spoon relay. Pass
 `--choice 1` to run the scavenger intro, borrow walk, return stretch, results, and aftermath from `TAIIKU.EXN`. Pass
 `--choice 2 --event 0` to run the three-legged loop. Pass
-`--choice 2 --event 1` to run ball rolling. Headless races
+`--choice 2 --event 1` to run ball rolling, with `--partner N` to pick
+the partner. Headless races
 use `--mash 8` by default.
 `--boot` loads `PSX.EXE` from the dump and
 reaches the title screen. Game start then asks for a name and plays
@@ -149,6 +151,7 @@ python -m unittest discover -s tools -p "test_*.py"
 | `runtime/hub.py` | Daily hub loop and dictionary prompts |
 | `runtime/event.py` | Dump conversation tables for the first encounter |
 | `runtime/minigame.py` | Dump minigame catalogue and sports-day menu |
-| `runtime/taiiku.py` | Rev 4 spoon, scavenger, three-legged, and ball-roll runs from `TAIIKU.EXN` |
+| `runtime/taiiku.py` | Rev 4 spoon, scavenger, and three-legged runs from `TAIIKU.EXN` |
+| `runtime/tama.py` | Rev 4 ball rolling with a partner from `TAIIKU.EXN` |
 | `runtime/sound.py` | Dump CD-DA, XA, SEQ, SFX, and movie playback |
 | `source/` | Local dumps, never committed |

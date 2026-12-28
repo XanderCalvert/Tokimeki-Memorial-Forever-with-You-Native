@@ -10,13 +10,13 @@ gain table, pad trigger `0x20`, and finish scroll 1921, and steers with
 held-pad masks `0x5` and `0xA`. Three-legged race loads `NININ.BIN` from
 LBA `0xB7C7`, scales step interval and vmax from the sports stat, and
 reads pad trigger masks `0x5` and `0xA`. Ball rolling loads `TAMA.BIN`
-from LBA `0xBA1E`, walks sprite 96 with held d-pad mask `0xF000`, and
-mashes pad trigger `0x20` when the player is close to the ball. The
+from LBA `0xBA1E` and lives in `runtime/tama.py`. The
 scavenger borrow walk uses EXE d-pad steps, pickup grid slots, and
 pad trigger `0x20` after the dump 41-frame gate. The scavenger intro
 mashes until scroll 320, borrow auto-scroll adds `0x18000` until 640,
 and the return stretch mashes until scroll 1025 and the dump finish
-check. After the return fade, overlay `0x3104` writes girl fields
+check. Each rival stops at 624 to borrow, waits, and walks 129 frames
+back, as the player does. After the return fade, overlay `0x3104` writes girl fields
 `0x1C2` and `0x1BE`, then `0x1494` leaves the scavenger.
 """
 from __future__ import annotations
@@ -35,7 +35,6 @@ if str(RUNTIME) not in sys.path:
     sys.path.insert(0, str(RUNTIME))
 
 import disc
-import exe
 
 OVERLAY_PATH = "/CDROM/EXEDIR/TAIIKU.EXN"
 OVERLAY_BASE = 0x80132000
@@ -59,12 +58,10 @@ SPOON_POSE_MASK_5 = 0x8014A7E4
 SPOON_LBA = 0xB8B7
 NININ_LBA = 0xB7C7
 TAMA_LBA = 0xBA1E
-TAMA_RSIN = 0x800DD590
-PAD_LEFT = 0x1000
-PAD_DOWN = 0x2000
-PAD_RIGHT = 0x4000
-PAD_UP = 0x8000
-EXE_PATH = "PSX.EXE"
+PAD_UP = 0x1000
+PAD_RIGHT = 0x2000
+PAD_DOWN = 0x4000
+PAD_LEFT = 0x8000
 NININ_GOAL_ADDR = 0x8014A618
 NININ_CPU_ACCEL_ADDR = 0x8014A628
 NININ_CPU_VMAX_ADDR = 0x8014A634
@@ -78,6 +75,16 @@ NININ_START_WAIT = 50
 PAD_MASK_5 = 0x5
 PAD_MASK_A = 0xA
 SPOON_STABLE = 3
+SPOON_REACT_ADDR = 0x8014A914
+SPOON_CENTRE = 55
+SPOON_DROP_FRAMES = 101
+# Ball x beside the runner, per pose set: (hand shift, drop below, drop above).
+SPOON_NEUTRAL = (0, 35, 70)
+SPOON_RIGHT = (22, 59, 94)
+SPOON_LEFT = (-12, 25, 60)
+# Pose steps that nudge the drawn ball, and the drop edge, by one pixel.
+SPOON_BALL_NUDGE = (0, 0, 0, 0, 0, 1, 0, 0)
+SPOON_EDGE_NUDGE = (0, 0, 0, 1, 0, 0, 1, 0)
 RUNNER_STRIDE = 36
 PRESS_WINDOW = 16
 SPEED_WINDOW = 11
@@ -132,10 +139,13 @@ def read_halfs(data: bytes, address: int, count: int) -> list[int]:
     return [struct.unpack_from("<h", data, offset + index * 2)[0] for index in range(count)]
 
 
-def ninin_gain(sports: int, flags: int = 0, partner: int = 0) -> tuple[int, int, int]:
-    bits = flags & 0xF
-    if (bits & 1) == 0 and (bits & 2):
-        sports = sports >> 1
+def fit_sports(sports: int, condition: int) -> int:
+    """Every event halves sports when byte `0x800E6245` has bit 0 or bit 1."""
+    return sports >> 1 if condition & 3 else sports
+
+
+def ninin_gain(sports: int, condition: int = 0, partner: int = 0) -> tuple[int, int, int]:
+    sports = fit_sports(sports, condition)
     if sports >= 180:
         step, vmax = 6, 0x00020000
     elif sports >= 100:
@@ -151,7 +161,8 @@ def ninin_gain(sports: int, flags: int = 0, partner: int = 0) -> tuple[int, int,
     return step, vmax >> 3, vmax
 
 
-def kari_gain(sports: int) -> tuple[int, int]:
+def kari_gain(sports: int, condition: int = 0) -> tuple[int, int]:
+    sports = fit_sports(sports, condition)
     if sports >= 160:
         return 640, 0x00020000
     if sports >= 125:
@@ -222,7 +233,7 @@ def load_overlay(image: disc.DiscImage) -> bytes:
     if struct.unpack_from("<I", data, 0x31D8)[0] != 0x0C0218B4:
         raise TaiikuError("TAIIKU scavenger results fade call missing")
     if struct.unpack_from("<I", data, 0x32AC)[0] != 0x854A0832:
-        raise TaiikuError("TAIIKU scavenger results sprite Y read missing")
+        raise TaiikuError("TAIIKU scavenger results sprite X read missing")
     if struct.unpack_from("<I", data, 0x340C)[0] != 0x0C011848:
         raise TaiikuError("TAIIKU scavenger results CD wait missing")
     if struct.unpack_from("<I", data, 0x3464)[0] != 0x0C021894:
@@ -236,7 +247,7 @@ def load_overlay(image: disc.DiscImage) -> bytes:
     if struct.unpack_from("<I", data, 0x15FC)[0] != 0x0C010A02:
         raise TaiikuError("TAIIKU scavenger aftermath exit missing")
     if struct.unpack_from("<I", data, 0x5BBC)[0] != 0xA4390832:
-        raise TaiikuError("TAIIKU scavenger result sprite Y write missing")
+        raise TaiikuError("TAIIKU scavenger result sprite X write missing")
     if struct.unpack_from("<I", data, 0x6240)[0] != 0xA02794E0:
         raise TaiikuError("TAIIKU scavenger finish rank write missing")
     return data
@@ -245,8 +256,9 @@ def load_overlay(image: disc.DiscImage) -> bytes:
 class Runner:
     def __init__(self, lane: int) -> None:
         self.lane = lane
-        self.active = 1
+        self.active = 0
         self.cue = 0
+        self.wait = 0
         self.goal = 0
         self.tick = 0
         self.cnt0c = 0
@@ -268,10 +280,18 @@ class Runner:
 
 
 class KariRace:
-    def __init__(self, overlay: bytes, sports: int = NEW_GAME_SPORTS) -> None:
+    def __init__(
+        self,
+        overlay: bytes,
+        sports: int = NEW_GAME_SPORTS,
+        condition: int = 0,
+        seed: int = 1,
+    ) -> None:
         self.overlay = overlay
+        self.rng = random.Random(seed)
+        self.cpu_wait = read_halfs(overlay, CPU_WAIT_ADDR, 3)
         self.sports = sports
-        self.gain, self.vmax = kari_gain(sports)
+        self.gain, self.vmax = kari_gain(sports, condition)
         self.cpu_accel = read_words(overlay, CPU_ACCEL_ADDR, 3)
         self.cpu_vmax = read_words(overlay, CPU_VMAX_ADDR, 3)
         self.cpu_thresh = read_halfs(overlay, CPU_THRESH_ADDR, 3)
@@ -443,15 +463,43 @@ class KariRace:
         self.player_speed()
         self.player_pos()
         self.scroll_step()
+        self.cpu_borrow()
         self.cpu_accel_set()
         self.cpu_speed()
         self.cpu_pos()
         self.goal_check()
         return self.snapshot()
 
+    def cpu_borrow(self) -> None:
+        """`0x8013702C`: each CPU stops, waits, and walks someone back."""
+        for index, runner in enumerate(self.runners[1:]):
+            if not runner.cue:
+                continue
+            if not runner.wait:
+                pause = self.cpu_wait[index] + self.rng.randrange(120) + 60
+                runner.wait = pause + 1 + BORROW_RETURN_FRAMES
+                continue
+            runner.wait -= 1
+            if runner.wait == 0:
+                runner.cue = 0
+                runner.active = 1
+                runner.speed = 0
+                runner.speed_cnt = 0
+
+    def player_return(self, gain: int, vmax: int) -> None:
+        """`0x80134E20`: the player restarts, faster or slower for the company."""
+        player = self.runners[0]
+        player.speed = player.speed_cnt = player.press_cnt = player.accel = 0
+        player.y = START_Y
+        self.btn = 0
+        self.scrv = 0
+        self.gain += gain
+        self.vmax += vmax
+
     def tick_borrow_scroll(self) -> None:
         self.frames += 1
         self.count_inc()
+        self.cpu_borrow()
         self.cpu_accel_set()
         self.cpu_speed()
         self.cpu_pos()
@@ -465,6 +513,7 @@ class KariRace:
     def tick_borrow_hold(self) -> None:
         self.frames += 1
         self.count_inc()
+        self.cpu_borrow()
         self.cpu_accel_set()
         self.cpu_speed()
         self.cpu_pos()
@@ -556,13 +605,13 @@ class KariBorrow:
         step = self.step
         if held & 0xFF:
             step *= 2
-        if held & 0x5000 == PAD_LEFT:
+        if held & 0x5000 == PAD_UP:
             self.player_y -= step
-        elif held & 0x5000 == PAD_RIGHT:
+        elif held & 0x5000 == PAD_DOWN:
             self.player_y += step
-        if held & 0xA000 == PAD_DOWN:
+        if held & 0xA000 == PAD_RIGHT:
             self.player_x += step
-        elif held & 0xA000 == PAD_UP:
+        elif held & 0xA000 == PAD_LEFT:
             self.player_x -= step
         if self.player_x > 140:
             self.player_x = 140
@@ -626,13 +675,13 @@ def kari_borrow_auto_pad(borrow: KariBorrow) -> tuple[int, int]:
     target_x, target_y = kari_slot_point(borrow.target)
     held = 0
     if borrow.player_x > target_x:
-        held |= PAD_UP
-    elif borrow.player_x < target_x:
-        held |= PAD_DOWN
-    if borrow.player_y > target_y:
         held |= PAD_LEFT
-    elif borrow.player_y < target_y:
+    elif borrow.player_x < target_x:
         held |= PAD_RIGHT
+    if borrow.player_y > target_y:
+        held |= PAD_UP
+    elif borrow.player_y < target_y:
+        held |= PAD_DOWN
     trig = 0
     if (
         borrow.pickup_timer >= BORROW_PICKUP_GATE
@@ -673,7 +722,7 @@ FADE_IN_GATE = 126
 FADE_IN_DONE = 128
 FADE_OUT_GATE = 3
 RESULT_WAIT = 121
-RESULT_Y_GATE = -159
+RESULT_EXIT_X = -159
 GIRL_STRIDE = 56
 GIRL_INIT_COUNT = 16
 GIRL_RESULT_COUNT = 13
@@ -681,7 +730,14 @@ GIRL_1C2_START = 50
 GIRL_1BE_START = 0
 RESULT_MAP_ADDR = 0x80149858
 RESULT_GIRL_ADDR = 0x801497C4
+CPU_WAIT_ADDR = 0x80149AF4
+BORROW_VMAX_ADDR = 0x8014976C
+BORROW_GAIN_ADDR = 0x80149798
+BORROW_RETURN_FRAMES = 129
 NEW_GAME_ELIGIBLE = (0, 12)
+# place: (every girl 0x1BE, partner extra 0x1BE, partner 0x1C2)
+PAIR_REWARDS = {1: (4, 2, 10), 2: (2, 1, 5)}  # 0x801434A4 and 0x80139B60
+SPOON_REWARDS = {1: (5, 0, 0), 2: (3, 0, 0)}  # 0x801460BC
 
 
 class ExeFade:
@@ -731,12 +787,30 @@ def new_game_girls() -> list[dict]:
     return girls
 
 
-def kari_new_game_94ec(overlay: bytes) -> int:
-    mapping = read_halfs(overlay, RESULT_MAP_ADDR, 12)
-    eligible = [girl_id for girl_id in range(11) if girl_id in NEW_GAME_ELIGIBLE]
+def raise_girls(girls: list[dict], amount: int) -> None:
+    for girl in girls[:GIRL_RESULT_COUNT]:
+        girl["field_1be"] += amount
+
+
+def apply_placing(
+    girls: list[dict], place: int, rewards: dict, partner: int | None = None
+) -> dict:
+    """Pay a placing. `rewards` maps place to (all 1BE, partner 1BE, partner 1C2)."""
+    everyone, extra, liking = rewards.get(place, (0, 0, 0))
+    raise_girls(girls, everyone)
+    if partner is not None:
+        girls[partner]["field_1be"] += extra
+        girls[partner]["field_1c2"] += liking
+    return {"all_1be": everyone, "partner_1be": extra, "partner_1c2": liking}
+
+
+def kari_pick_girl(overlay: bytes, girls: list[dict], rng: random.Random) -> int:
+    """`0x80135CC8`: `94EC` for one random eligible girl from 0 to 10."""
+    mapping = read_halfs(overlay, RESULT_MAP_ADDR, 11)
+    eligible = [girl_id for girl_id in range(11) if girls[girl_id].get("eligible")]
     if not eligible:
-        raise TaiikuError("TAIIKU scavenger new-game girl picker has no eligible girl")
-    return mapping[eligible[0]]
+        raise TaiikuError("TAIIKU scavenger girl picker has no eligible girl")
+    return mapping[rng.choice(eligible)]
 
 
 def apply_scavenger_results(
@@ -761,9 +835,7 @@ def apply_scavenger_results(
         delta_1be = 3
     else:
         delta_1be = 0
-    if delta_1be:
-        for girl_id_bonus in range(GIRL_RESULT_COUNT):
-            girls[girl_id_bonus]["field_1be"] += delta_1be
+    raise_girls(girls, delta_1be)
     return {
         "girl_id": girl_id,
         "delta_1c2": delta_1c2,
@@ -779,9 +851,11 @@ class KariHunt:
         overlay: bytes,
         sports: int = NEW_GAME_SPORTS,
         seed: int = 1,
+        condition: int = 0,
+        girls: list[dict] | None = None,
     ) -> None:
         self.overlay = overlay
-        self.race = KariRace(overlay, sports)
+        self.race = KariRace(overlay, sports, condition, seed)
         self.borrow = KariBorrow(seed)
         self.fade = ExeFade()
         self.fade.reset()
@@ -797,13 +871,13 @@ class KariHunt:
         self.return_finished = False
         self.results_finished = False
         self.aftermath_finished = False
-        self.girls = new_game_girls()
+        self.girls = new_game_girls() if girls is None else girls
         self.flag_94dc = 255
-        self.flag_94ec = kari_new_game_94ec(overlay)
+        self.flag_94ec = kari_pick_girl(overlay, self.girls, self.race.rng)
         self.flag_94e0 = 0
         self.flag_94e1 = 0
         self.girl_table = read_words(overlay, RESULT_GIRL_ADDR, 12)
-        self.result_y = [0, 0, 0, 0]
+        self.result_x = [0, 0, 0, 0]
         self.cd_ready = False
         self.stats_applied = False
         self.result_girl = None
@@ -834,13 +908,22 @@ class KariHunt:
         if self.phase == "borrow":
             self._tick_borrow(held, trig)
             return self.snapshot()
+        if self.phase == "walk_back":
+            self.race.tick_borrow_hold()
+            self.walk_back -= 1
+            if self.walk_back == 0:
+                gain = read_words(self.overlay, BORROW_GAIN_ADDR, 11)[self.flag_94ec]
+                vmax = read_words(self.overlay, BORROW_VMAX_ADDR, 11)[self.flag_94ec]
+                self.race.player_return(gain, vmax)
+                self.phase = "return_run"
+            return self.snapshot()
         if self.phase == "return_run":
             self.race.tick(pad)
             if self.return_state == 0 and self.race.scrl_hi >= RETURN_SCROLL_GATE:
                 self.return_state = 1
             if self.return_state == 1 and self.race.finished:
                 self.return_state = 2
-                self.flag_94e0 = 1
+                self.flag_94e0, self.flag_94e1 = self.race.rank[:2]
                 self.fade.reset()
                 self.phase = "fade_out"
             return self.snapshot()
@@ -848,12 +931,8 @@ class KariHunt:
             if self.fade.fade_out():
                 self.return_finished = True
                 self.flag_94dc = 255
-                self.result_y = [
-                    self.borrow.result_y,
-                    self.race.runners[1].sprite_y,
-                    self.race.runners[2].sprite_y,
-                    self.race.runners[3].sprite_y,
-                ]
+                # `0x80138A50`: runners line up by place, 64 pixels apart.
+                self.result_x = [160 + 64 * self.race.rank.index(who) for who in (1, 2, 3, 4)]
                 self.results_state = 0
                 self.fade.reset()
                 self.phase = "results"
@@ -879,7 +958,8 @@ class KariHunt:
         if self.borrow.finished:
             self.borrow_finished = True
             self.flag_94dc = 255
-            self.phase = "return_run"
+            self.walk_back = BORROW_RETURN_FRAMES
+            self.phase = "walk_back"
 
     def _tick_results(self) -> None:
         if self.results_state == 0:
@@ -892,7 +972,8 @@ class KariHunt:
                 self.results_state = 2
             return
         if self.results_state == 2:
-            if all(value >= RESULT_Y_GATE for value in self.result_y):
+            self.result_x = [x - 1 for x in self.result_x]
+            if min(self.result_x) < RESULT_EXIT_X:
                 self.fade.reset()
                 self.results_state = 3
             return
@@ -961,7 +1042,7 @@ class KariHunt:
                 "flag_94ec": self.flag_94ec,
                 "flag_94e0": self.flag_94e0,
                 "flag_94e1": self.flag_94e1,
-                "result_y": list(self.result_y),
+                "result_x": list(self.result_x),
                 "result_girl": self.result_girl,
                 "result_delta_1c2": self.result_delta_1c2,
                 "result_delta_1be": self.result_delta_1be,
@@ -980,9 +1061,11 @@ def run_scavenger(
     mash_every: int = 8,
     max_frames: int = MAX_FRAMES,
     auto_borrow: bool = True,
+    condition: int = 0,
+    girls: list[dict] | None = None,
 ) -> dict:
     overlay = load_overlay(image)
-    hunt = KariHunt(overlay, sports)
+    hunt = KariHunt(overlay, sports, condition=condition, girls=girls)
     mash_pulses = 0
     while not hunt.finished and hunt.frames < max_frames:
         held = 0
@@ -1021,11 +1104,58 @@ def run_scavenger(
     return result
 
 
+class SpoonBall:
+    """The ball on one runner's spoon, record `0x8014A754 + 28 * runner`.
+
+    `lean` sets the way the ball slides, one pixel every 6 frames. `state`
+    is 0 on the spoon, 1 dropped to the right, 2 dropped to the left.
+    """
+
+    def __init__(self) -> None:
+        self.state = 0
+        self.timer = 0
+        self.react_timer = 0
+        self.set_up()
+
+    def set_up(self) -> None:
+        self.offset = SPOON_CENTRE
+        self.lean = 0
+        self.lean_timer = 0
+        self.slide_timer = 0
+
+    def count(self) -> None:
+        self.timer += 1
+        self.lean_timer += 1
+        self.slide_timer += 1
+        self.react_timer += 1
+
+    def slide(self) -> None:
+        if self.state or self.slide_timer < 6 or not self.lean:
+            return
+        self.offset += 1 if self.lean > 0 else -1
+        self.slide_timer = 0
+
+    def drop(self, state: int) -> None:
+        self.state = state
+        self.timer = 0
+        self.offset = 106 if state == 1 else -23
+
+
 class SpoonRace:
-    def __init__(self, overlay: bytes, sports: int = NEW_GAME_SPORTS) -> None:
+    def __init__(
+        self,
+        overlay: bytes,
+        sports: int = NEW_GAME_SPORTS,
+        condition: int = 0,
+        girls: list[dict] | None = None,
+        seed: int = 1,
+    ) -> None:
         self.overlay = overlay
         self.sports = sports
-        self.gain, self.vmax = kari_gain(sports)
+        self.girls = new_game_girls() if girls is None else girls
+        self.place = None
+        self.rewards = None
+        self.gain, self.vmax = kari_gain(sports, condition)
         self.cpu_accel = read_words(overlay, SPOON_CPU_ACCEL_ADDR, 3)
         self.cpu_vmax = read_words(overlay, SPOON_CPU_VMAX_ADDR, 3)
         self.goal_tbl = read_halfs(overlay, SPOON_GOAL_TBL_ADDR, 4)
@@ -1034,8 +1164,14 @@ class SpoonRace:
         self.pose_mask_5 = read_halfs(overlay, SPOON_POSE_MASK_5, 8)
         self.runners = [Runner(lane) for lane in range(4)]
         self.runners[0].y = START_Y
+        self.rng = random.Random(seed)
+        self.react = read_words(overlay, SPOON_REACT_ADDR, 3)
+        self.balls = [SpoonBall() for _ in range(4)]
+        self.cpu_pose = [0, 0, 0]
+        self.cpu_pose_timer = [0, 0, 0]
+        self.cpu_set = [self.pose_neutral] * 3
+        self.drops = [0, 0, 0, 0]
         self.btn = 0
-        self.drop = 0
         self.pose = 0
         self.pose_timer = 0
         self.wobble = 0
@@ -1065,10 +1201,13 @@ class SpoonRace:
         for runner in self.runners[1:]:
             runner.speed_cnt += 1
             runner.cnt0e = (runner.cnt0e + 1) & 0xFFFF
+        self.cpu_pose_timer = [value + 1 for value in self.cpu_pose_timer]
+        for ball in self.balls:
+            ball.count()
 
     def player_accel(self, pad_trig: int) -> None:
         player = self.runners[0]
-        if self.drop:
+        if self.balls[0].state:
             player.accel = DECEL
             return
         if pad_trig & PAD_ACTION:
@@ -1100,7 +1239,7 @@ class SpoonRace:
         player = self.runners[0]
         if self.pose_state != SPOON_STABLE:
             skip = False
-            if self.drop and self.scrv == 0:
+            if self.balls[0].state and self.scrv == 0:
                 skip = True
             if not skip:
                 if player.accel < 0 or self.scrl_hi == 0:
@@ -1129,7 +1268,7 @@ class SpoonRace:
             self.pose_timer = 0
 
     def direction(self, pad_held: int) -> None:
-        if self.drop:
+        if self.balls[0].state:
             return
         self.balance_step()
         pose = self.pose if self.pose < 8 else 7
@@ -1162,7 +1301,7 @@ class SpoonRace:
     def cpu_accel_set(self) -> None:
         for index in range(3):
             runner = self.runners[index + 1]
-            if runner.goal:
+            if self.balls[index + 1].state:
                 runner.accel = -0x4000
             else:
                 runner.accel = self.cpu_accel[index]
@@ -1201,6 +1340,113 @@ class SpoonRace:
                 runner.goal = 1
             runner.sprite_y = sprite_y
 
+    def cpu_anim(self) -> None:
+        """`0x801475D8`: step each CPU pose and hold the spoon to the lean side."""
+        for index in range(3):
+            ball = self.balls[index + 1]
+            if ball.state or self.cpu_pose_timer[index] < 6:
+                continue
+            step = self.cpu_pose[index]
+            self.cpu_pose[index] = 2 if step >= 7 else step + 1
+            self.cpu_pose_timer[index] = 0
+            if ball.lean > 0:
+                self.cpu_set[index] = self.pose_mask_a
+            elif ball.lean < 0:
+                self.cpu_set[index] = self.pose_mask_5
+            else:
+                self.cpu_set[index] = self.pose_neutral
+
+    def _hold(self, runner: int) -> tuple[tuple[int, int, int], int]:
+        """The pose set a runner shows now, and the step inside it."""
+        if runner == 0:
+            pose = self.pose_state
+        else:
+            pose = self.cpu_set[runner - 1][self.cpu_pose[runner - 1]]
+        for kind, table in ((SPOON_RIGHT, self.pose_mask_a), (SPOON_LEFT, self.pose_mask_5)):
+            if pose in table[2:]:
+                return kind, table.index(pose)
+        return SPOON_NEUTRAL, self.pose_neutral.index(pose)
+
+    def ball_x(self, runner: int) -> int:
+        """Ball x beside the runner, as `0x80147DD4` draws it."""
+        ball = self.balls[runner]
+        if ball.state:
+            return ball.offset
+        kind, step = self._hold(runner)
+        nudge = SPOON_BALL_NUDGE[step] if kind is SPOON_NEUTRAL else 0
+        return ball.offset + kind[0] + nudge
+
+    def cpu_lean(self) -> None:
+        """`0x80147854`: a random lean every 101 frames, then a chance to correct it."""
+        for ball in self.balls[1:]:
+            if ball.lean_timer >= 101:
+                roll = self.rng.getrandbits(5)
+                ball.lean = -100 if roll < 10 else 100 if roll < 20 else 0
+                ball.lean_timer = 0
+        for index, ball in enumerate(self.balls[1:]):
+            if ball.react_timer < 11:
+                continue
+            ball.react_timer = 0
+            if ball.state:
+                continue
+            kind, _step = self._hold(index + 1)
+            low, high = (64, 79) if kind is SPOON_RIGHT else (40, 45)
+            here = self.ball_x(index + 1)
+            if here > high and self.rng.getrandbits(8) < self.react[index]:
+                ball.lean -= 34
+            if here < low and self.rng.getrandbits(8) < self.react[index]:
+                ball.lean += 34
+
+    def player_lean(self, pad_held: int) -> None:
+        """`0x80147BE8`: the spoon tips by itself, and the pad tips it back."""
+        player = self.runners[0]
+        ball = self.balls[0]
+        if player.speed <= 0 and self.scrv == 0:
+            return
+        if ball.lean_timer >= 101 and ball.lean == 0:
+            roll = self.rng.randrange(0x8000) % 100
+            fast = 15 if player.speed == self.vmax else 0
+            if roll < fast + 50:
+                ball.lean = -100 if roll < fast + 25 else 100
+                ball.lean_timer = 0
+        right = pad_held & PAD_MASK_A
+        left = pad_held & PAD_MASK_5
+        if bool(right) != bool(left):
+            ball.lean += -11 if right else 11
+            if ball.lean == 0:
+                ball.lean_timer = 0
+
+    def balls_step(self) -> None:
+        for runner, ball in enumerate(self.balls):
+            if runner or self.runners[0].accel > 0 or self.scrv:
+                ball.slide()
+        for runner, ball in enumerate(self.balls):
+            if not ball.state:
+                kind, step = self._hold(runner)
+                nudge = SPOON_EDGE_NUDGE[step] if kind is SPOON_NEUTRAL else 0
+                here = self.ball_x(runner) - nudge
+                if here > kind[2] or here < kind[1]:
+                    ball.drop(1 if here > kind[2] else 2)
+                    self.drops[runner] += 1
+            elif ball.timer >= SPOON_DROP_FRAMES:
+                self._pick_up(runner)
+
+    def _pick_up(self, runner: int) -> None:
+        """`0x8014857C`: the runner starts again from a standstill."""
+        ball = self.balls[runner]
+        ball.state = 0
+        ball.timer = 0
+        ball.set_up()
+        self.runners[runner].speed = 0
+        self.runners[runner].speed_cnt = 0
+        if runner == 0:
+            self.runners[0].press_cnt = 0
+            self.pose = 0
+            self.pose_timer = 0
+        else:
+            self.cpu_pose[runner - 1] = 0
+            self.cpu_pose_timer[runner - 1] = 0
+
     def goal_check(self) -> bool:
         self._publish_finish()
         player = self.runners[0]
@@ -1228,6 +1474,8 @@ class SpoonRace:
                 self.rank[slot] = best + 2
                 slot += 1
             self.finished = True
+            self.place = self.rank.index(1) + 1
+            self.rewards = apply_placing(self.girls, self.place, SPOON_REWARDS)
             return True
         return False
 
@@ -1244,6 +1492,10 @@ class SpoonRace:
         self.cpu_accel_set()
         self.cpu_speed()
         self.cpu_pos()
+        self.cpu_anim()
+        self.cpu_lean()
+        self.player_lean(pad_held)
+        self.balls_step()
         self.goal_check()
         return self.snapshot()
 
@@ -1263,7 +1515,26 @@ class SpoonRace:
             "pose": self.pose,
             "pose_state": self.pose_state,
             "goal_scroll": GOAL_SCROLL,
+            "ball": self.balls[0].offset - SPOON_CENTRE,
+            "lean": self.balls[0].lean,
+            "dropped": bool(self.balls[0].state),
+            "drops": list(self.drops),
+            "place": self.place,
+            "rewards": self.rewards,
         }
+
+
+def spoon_auto_pad(race: SpoonRace) -> int:
+    """Host autopilot: lean the spoon against the slide."""
+    ball = race.balls[0]
+    if ball.state:
+        return 0
+    away = ball.offset - SPOON_CENTRE or ball.lean
+    if away > 0 and ball.lean >= 0:
+        return PAD_MASK_A
+    if away < 0 and ball.lean <= 0:
+        return PAD_MASK_5
+    return 0
 
 
 def run_spoon(
@@ -1271,28 +1542,31 @@ def run_spoon(
     sports: int = NEW_GAME_SPORTS,
     mash_every: int = 8,
     max_frames: int = MAX_FRAMES,
-    steer: int = 0,
+    auto: bool = True,
+    seed: int = 1,
+    condition: int = 0,
+    girls: list[dict] | None = None,
 ) -> dict:
     overlay = load_overlay(image)
-    race = SpoonRace(overlay, sports)
+    race = SpoonRace(overlay, sports, condition, girls, seed)
     held_pulses = 0
     while not race.finished and race.frames < max_frames:
         pad_trig = 0
         if mash_every > 0 and race.frames % mash_every == 0:
             pad_trig = PAD_ACTION
             held_pulses += 1
-        race.tick(pad_trig, steer)
+        race.tick(pad_trig, spoon_auto_pad(race) if auto else 0)
     result = race.snapshot()
     result["mash_every"] = mash_every
     result["mash_pulses"] = held_pulses
-    result["steer"] = steer
     result["overlay"] = OVERLAY_PATH
     result["cpu_accel"] = list(race.cpu_accel)
     result["cpu_vmax"] = list(race.cpu_vmax)
     result["goal_tbl"] = list(race.goal_tbl)
     result["rules"] = "spoon_run"
     result["note"] = (
-        "spoon run uses dump TAIIKU physics; pad masks 0x5 and 0xA steer the spoon"
+        "spoon run uses dump TAIIKU physics and ball balance; pad masks 0x5 and 0xA "
+        "tip the spoon, and leans use a host RNG seed"
     )
     if not race.finished:
         result["note"] = "spoon run reached the host frame cap before the dump finish check"
@@ -1324,15 +1598,19 @@ class NininRace:
         self,
         overlay: bytes,
         sports: int = NEW_GAME_SPORTS,
-        flags: int = 0,
+        condition: int = 0,
         partner: int = 0,
         seed: int = 1,
+        girls: list[dict] | None = None,
     ) -> None:
         self.overlay = overlay
         self.sports = sports
         self.partner = partner
+        self.girls = new_game_girls() if girls is None else girls
+        self.place = None
+        self.rewards = None
         self.rng = random.Random(seed)
-        self.step_need, self.gain, self.vmax = ninin_gain(sports, flags, partner)
+        self.step_need, self.gain, self.vmax = ninin_gain(sports, condition, partner)
         self.goal_tbl = read_halfs(overlay, NININ_GOAL_ADDR, 4)
         self.cpu_accel = read_words(overlay, NININ_CPU_ACCEL_ADDR, 3)
         self.cpu_vmax = read_words(overlay, NININ_CPU_VMAX_ADDR, 3)
@@ -1431,7 +1709,8 @@ class NininRace:
             self.ready = 1
             self.sprite = 46
 
-    def _complete_pair(self) -> None:
+    def _stumble(self) -> None:
+        """The wrong foot, `0x80144268`: stop for 30 frames."""
         self.window = 0
         self.pair_cnt = 0
         self.ready = 0
@@ -1453,20 +1732,21 @@ class NininRace:
             if pad_trig & PAD_MASK_5:
                 self.first = 1
             if (pad_trig & PAD_MASK_A) and self.window:
-                self._complete_pair()
+                self._stumble()
         elif 6 <= state < 10:
             if pad_trig & PAD_MASK_A:
                 self.first = 1
             if (pad_trig & PAD_MASK_5) and self.window:
-                self._complete_pair()
+                self._stumble()
         if (
             self.step_timer == 0
             and state in (5, 9)
             and self.ready == 1
-            and self.first == 0
-            and self.window
         ):
-            self._miss_pair()
+            if self.first:
+                self.first = 0
+            elif self.window:
+                self._miss_pair()
         if self.window:
             return
         if self.pair_cnt < NININ_RECOVER:
@@ -1591,6 +1871,8 @@ class NininRace:
             self.rank[slot] = self._next_cpu()
             slot += 1
         self.finished = True
+        self.place = self.rank.index(1) + 1
+        self.rewards = apply_placing(self.girls, self.place, PAIR_REWARDS, self.partner)
         return True
 
     def tick(self, pad_trig: int = 0) -> dict:
@@ -1633,6 +1915,9 @@ class NininRace:
             "state": self.state,
             "window": self.window,
             "goal_scroll": self.goal_tbl[0],
+            "partner": self.partner,
+            "place": self.place,
+            "rewards": self.rewards,
         }
 
 
@@ -1640,9 +1925,9 @@ def ninin_auto_pad(race: NininRace) -> int:
     if not race.window:
         return 0
     if race.state == 4:
-        return PAD_MASK_5 | PAD_MASK_A
+        return PAD_MASK_5
     if race.state == 8:
-        return PAD_MASK_5 | PAD_MASK_A
+        return PAD_MASK_A
     return 0
 
 
@@ -1653,16 +1938,18 @@ def run_ninin(
     max_frames: int = MAX_FRAMES,
     seed: int = 1,
     auto: bool = True,
+    condition: int = 0,
+    girls: list[dict] | None = None,
 ) -> dict:
     overlay = load_overlay(image)
-    race = NininRace(overlay, sports, seed=seed)
+    race = NininRace(overlay, sports, condition, seed=seed, girls=girls)
     pulses = 0
     while not race.finished and race.frames < max_frames:
         pad = 0
         if auto:
             pad = ninin_auto_pad(race)
         elif mash_every > 0 and race.frames % mash_every == 0:
-            pad = PAD_MASK_5 | PAD_MASK_A
+            pad = PAD_MASK_5 if race.state < 6 else PAD_MASK_A
         if pad:
             pulses += 1
         race.tick(pad)
@@ -1683,430 +1970,3 @@ def run_ninin(
     if not race.finished:
         result["note"] = "three-legged run reached the host frame cap before the dump finish check"
     return result
-
-
-def tama_vmax(sports: int, flags: int = 0, mode: int = 0) -> int:
-    bits = flags & 0xF
-    if (bits & 1) == 0 and (bits & 2):
-        sports = sports >> 1
-    cuts = (400, 300, 200, 100) if mode == 2 else (160, 100, 75, 50)
-    caps = (0x18000, 0x16000, 0x14000, 0x12000, 0x10000)
-    for cut, cap in zip(cuts, caps):
-        if sports >= cut:
-            return cap
-    return caps[-1]
-
-
-def load_rsin_table(image: disc.DiscImage) -> list[int]:
-    ram = exe.load_exe(EXE_PATH, image.read_file(EXE_PATH)).ram
-    offset = TAMA_RSIN - 0x80000000
-    return [struct.unpack_from("<h", ram, offset + index * 2)[0] for index in range(1025)]
-
-
-def tama_rsin_raw(table: list[int], angle: int) -> int:
-    angle &= 0xFFF
-    if angle < 0x401:
-        return table[angle]
-    if angle < 0x801:
-        return table[0x800 - angle]
-    if angle < 0xC01:
-        return -table[angle - 0x800]
-    return -table[0x1000 - angle]
-
-
-def tama_rsin(table: list[int], angle: int) -> int:
-    if angle < 0:
-        return -tama_rsin_raw(table, (-angle) & 0xFFF)
-    return tama_rsin_raw(table, angle)
-
-
-def tama_rcos(table: list[int], angle: int) -> int:
-    if angle < 0:
-        angle = -angle
-    angle &= 0xFFF
-    if angle < 0x401:
-        return table[0x400 - angle]
-    if angle < 0x801:
-        return -table[angle - 0x400]
-    if angle < 0xC01:
-        return table[angle - 0x800]
-    return -table[0xC00 - angle]
-
-
-def tama_abs(value: int) -> int:
-    return -value if value < 0 else value
-
-
-def tama_clamp_word(value: int) -> int:
-    if value < 0:
-        return 0
-    if value >= 0x10001:
-        return 0x10000
-    return value
-
-
-def tama_clamp_signed(value: int) -> int:
-    if value < -0x10000:
-        return -0x10000
-    if value >= 0x10001:
-        return 0x10000
-    return value
-
-
-def tama_side(rail: int, player_x: int, player_y: int, ball_x: int, ball_y: int) -> int:
-    if rail:
-        return 7
-    if player_x < 49 and player_x >= ball_x + 16:
-        if not (ball_y + 80 < player_y) and not (player_y < ball_y - 80):
-            return 1
-    if player_x < ball_x + 16 and ball_y + 80 < player_y:
-        return 2
-    if player_x < ball_x + 16 and player_y < ball_y - 80:
-        return 3
-    if player_x >= ball_x + 16 and player_y < ball_y - 80:
-        return 5
-    if player_x >= ball_x + 16 and ball_y + 80 < player_y:
-        return 6
-    return 0
-
-
-class TamaRace:
-    def __init__(
-        self,
-        overlay: bytes,
-        table: list[int],
-        sports: int = NEW_GAME_SPORTS,
-        flags: int = 0,
-    ) -> None:
-        self.overlay = overlay
-        self.table = table
-        self.sports = sports
-        self.vmax = tama_vmax(sports, flags)
-        self.speed = 0
-        self.pos = 0
-        self.dist = 0
-        self.lat = 0
-        self.fwd = 0
-        self.lat_in = 0
-        self.fwd_in = 0
-        self.lat_force = 0
-        self.fwd_force = 0
-        self.ball_lat = 0
-        self.ball_fwd = 0x00800000
-        self.ball_y = 0
-        self.ball_x = 256
-        self.mash_timer = 0
-        self.force_timer = 0
-        self.speed_timer = 0
-        self.rail = 0
-        self.side = 1
-        self.player_y = 32
-        self.player_x = 48
-        self.sprite_y = 32 << 16
-        self.sprite_x = 48 << 16
-        self.frames = 0
-        self.finished = False
-        self.world = 0
-        self.hits = 0
-
-    @property
-    def y(self) -> int:
-        return high_half(self.dist)
-
-    def close_enough(self) -> bool:
-        first = tama_abs((self.ball_y >> 3) - self.player_y)
-        second = tama_abs((self.ball_x >> 3) - self.player_x)
-        if self.side != 1:
-            return False
-        return (second + (first >> 2)) <= 32
-
-    def mash(self, trig: int) -> None:
-        if self.rail:
-            self.lat_in = 0
-            self.fwd_in = 0
-            return
-        if self.close_enough() and (trig & PAD_ACTION):
-            self.hits += 1
-            if self.fwd_force < 0:
-                self.fwd_force = 0
-            angle = -((((self.ball_y >> 3) - self.player_y) << 10) >> 6)
-            if self.world % 3:
-                angle -= 512
-            sine = tama_rsin(self.table, angle)
-            cosine = tama_rcos(self.table, angle)
-            self.lat = (-sine * 0x10000) >> 12
-            self.fwd = (cosine * 0x10000) >> 12
-            self.mash_timer = 0
-        elif self.mash_timer >= 11:
-            self.mash_timer = 0
-            self.fwd -= 0x4000
-            if self.lat_force > 0:
-                self.lat -= 0x4000
-            elif self.lat_force < 0:
-                self.lat += 0x4000
-            else:
-                self.lat = 0
-                self.fwd = 0
-        if self.rail == 0:
-            self.lat_in = self.lat
-            self.fwd_in = self.fwd
-
-    def force_update(self) -> None:
-        if self.rail:
-            return
-        if self.force_timer < 11:
-            return
-        self.force_timer = 0
-        value = tama_clamp_word(self.fwd_force + self.fwd_in)
-        power = self.lat_force
-        if power > 0:
-            mixed = power + self.lat_in
-            if mixed <= 0:
-                self.lat = 0
-                self.lat_in = 0
-                self.lat_force = 0
-                self.fwd_force = value
-                return
-        elif power < 0:
-            mixed = power + self.lat_in
-            if mixed >= 0:
-                self.lat = 0
-                self.lat_in = 0
-                self.lat_force = 0
-                self.fwd_force = value
-                return
-        else:
-            mixed = self.lat_in
-        self.lat_force = tama_clamp_signed(mixed)
-        self.fwd_force = tama_clamp_word(value)
-
-    def integrate(self) -> None:
-        if self.fwd_in <= 0:
-            self.ball_fwd += 0x18000
-        else:
-            self.ball_fwd -= 0x18000
-        self.ball_lat += self.lat_force
-        lat = high_half(self.ball_lat)
-        if lat >= 97:
-            self.rail = 1
-            self.ball_lat = with_high_half(self.ball_lat, 96)
-        elif lat < -96:
-            self.rail = 2
-            self.ball_lat = with_high_half(self.ball_lat, -96)
-        if high_half(self.ball_fwd) < 0:
-            self.ball_fwd = with_high_half(self.ball_fwd, 0)
-        if high_half(self.ball_fwd) >= 128:
-            self.ball_fwd = with_high_half(self.ball_fwd, 128)
-        self.ball_y = high_half(self.ball_lat << 2)
-        self.ball_x = high_half(self.ball_fwd << 1)
-
-    def move(self, held: int) -> None:
-        mask = held & 0xF000
-        dy = dx = 0
-        if mask == PAD_LEFT:
-            dx = -0x20000
-        elif mask == PAD_RIGHT:
-            dx = 0x20000
-        elif mask == PAD_UP:
-            dy = -0x24000
-        elif mask == PAD_DOWN:
-            dy = 0x24000
-        elif mask == (PAD_LEFT | PAD_DOWN):
-            dy, dx = 0x22000, -0x1E000
-        elif mask == (PAD_DOWN | PAD_RIGHT):
-            dy, dx = 0x22000, 0x1E000
-        elif mask == (PAD_UP | PAD_LEFT):
-            dy, dx = -0x22000, -0x1E000
-        elif mask == (PAD_UP | PAD_RIGHT):
-            dy, dx = -0x22000, 0x1E000
-        self.sprite_y += dy
-        self.sprite_x += dx
-        y = high_half(self.sprite_y)
-        x = high_half(self.sprite_x)
-        if y >= 144:
-            y = 144
-        if y < -159:
-            y = -160
-        if x >= 104:
-            x = 104
-        if x < -103:
-            x = -104
-        self.player_y = y
-        self.player_x = x
-        if self.player_y >= 161:
-            self.player_y = 160
-        if self.player_y < -160:
-            self.player_y = -160
-        if self.player_x >= 49:
-            self.player_x = 48
-        if self.player_x < -24:
-            self.player_x = -24
-        self.sprite_y = with_high_half(self.sprite_y, self.player_y)
-        self.sprite_x = with_high_half(self.sprite_x, self.player_x)
-        follow = (self.ball_x >> 3) + 16
-        if self.player_x < follow:
-            self.player_x = follow
-            self.sprite_x = with_high_half(self.sprite_x, follow)
-        self.side = tama_side(
-            self.rail,
-            self.player_x,
-            self.player_y,
-            self.ball_x >> 3,
-            self.ball_y >> 3,
-        )
-
-    def world_step(self) -> None:
-        dist_high = high_half(self.dist)
-        if self.world in (0, 3, 6):
-            halved = high_half(self.dist >> 1)
-            if self.world == 6 and halved >= 256:
-                self.fwd_in = 0
-                self.speed = 0
-                self.world = 0
-                self.finished = True
-                return
-            if halved - 256 >= 256:
-                self.dist = with_high_half(self.dist, dist_high - 512)
-                self.world += 1
-            return
-        camera = ((-dist_high) << 2) + 2048
-        if self.world in (1, 4) and camera < -1023:
-            self.world += 1
-            return
-        if self.world in (2, 5) and camera < -2047:
-            self.dist = 0
-            self.world += 1
-
-    def speed_step(self) -> None:
-        if self.speed_timer >= 11:
-            if self.fwd_in > 0:
-                self.speed += 0x2000
-            else:
-                if self.speed >= 0x10001:
-                    self.speed -= 0x4000
-                else:
-                    self.speed -= 0x1800
-                if self.speed >= 0xE001 and self.fwd <= 0xE000:
-                    self.speed -= 0x4000
-                    if self.speed < 0xE000:
-                        self.speed = 0xE000
-            if self.speed > self.vmax:
-                self.speed = self.vmax
-            if self.speed < 0:
-                self.speed = 0
-            self.speed_timer = 0
-        self.pos -= self.speed
-        if high_half(self.pos) < 0:
-            self.pos = with_high_half(self.pos, 128)
-        self.dist += self.speed
-
-    def tick(self, held: int = 0, trig: int = 0) -> dict:
-        if self.finished or self.rail:
-            return self.snapshot()
-        self.frames += 1
-        self.mash_timer = (self.mash_timer + 1) & 0xFFFF
-        self.force_timer = (self.force_timer + 1) & 0xFFFF
-        self.speed_timer = (self.speed_timer + 1) & 0xFFFF
-        self.mash(trig)
-        self.force_update()
-        self.integrate()
-        self.move(held)
-        self.world_step()
-        self.speed_step()
-        return self.snapshot()
-
-    def snapshot(self) -> dict:
-        rank = [1] if self.finished else []
-        return {
-            "frames": self.frames,
-            "finished": self.finished,
-            "sports": self.sports,
-            "vmax": self.vmax,
-            "player_y": self.player_y,
-            "player_x": self.player_x,
-            "ball_y": self.ball_y,
-            "ball_x": self.ball_x,
-            "scroll": high_half(self.dist),
-            "world": self.world,
-            "rail": self.rail,
-            "side": self.side,
-            "hits": self.hits,
-            "speed": self.speed,
-            "rank": rank,
-            "finish_x": 512,
-        }
-
-
-def tama_auto_pad(race: TamaRace) -> tuple[int, int]:
-    held = 0
-    ball_y = race.ball_y >> 3
-    ball_x = (race.ball_x >> 3) + 16
-    best = ball_y
-    best_score = None
-    for player_y in range(ball_y - 40, ball_y + 41):
-        angle = -(((ball_y - player_y) << 10) >> 6)
-        if race.world % 3:
-            angle -= 512
-        sine = tama_rsin(race.table, angle)
-        cosine = tama_rcos(race.table, angle)
-        lateral = (-sine * 0x10000) >> 12
-        forward = (cosine * 0x10000) >> 12
-        if forward <= 0:
-            continue
-        score = (
-            forward
-            - abs(race.lat_force + lateral) * 3
-            - abs(race.ball_y) * 2
-            - abs(player_y - ball_y)
-        )
-        if best_score is None or score > best_score:
-            best_score = score
-            best = player_y
-    if race.player_x > ball_x + 1:
-        held |= PAD_LEFT
-    elif race.player_x < ball_x - 1:
-        held |= PAD_RIGHT
-    if race.player_y > best + 1:
-        held |= PAD_UP
-    elif race.player_y < best - 1:
-        held |= PAD_DOWN
-    trig = PAD_ACTION if race.close_enough() else 0
-    return held, trig
-
-
-def run_tama(
-    image: disc.DiscImage,
-    sports: int = NEW_GAME_SPORTS,
-    mash_every: int = 8,
-    max_frames: int = MAX_FRAMES,
-    auto: bool = True,
-) -> dict:
-    overlay = load_overlay(image)
-    race = TamaRace(overlay, load_rsin_table(image), sports)
-    pulses = 0
-    while not race.finished and race.rail == 0 and race.frames < max_frames:
-        held = 0
-        trig = 0
-        if auto:
-            held, trig = tama_auto_pad(race)
-        elif mash_every > 0 and race.frames % mash_every == 0:
-            trig = PAD_ACTION
-        if trig:
-            pulses += 1
-        race.tick(held, trig)
-    result = race.snapshot()
-    result["mash_every"] = mash_every
-    result["mash_pulses"] = pulses
-    result["overlay"] = OVERLAY_PATH
-    result["rules"] = "tama_run"
-    result["note"] = (
-        "ball-roll uses dump TAIIKU physics; d-pad mask 0xF000 walks sprite 96 "
-        "and pad trigger 0x20 mashes when the player is close"
-    )
-    if race.rail:
-        result["note"] = "ball-roll hit a dump side rail before the finish check"
-    elif not race.finished:
-        result["note"] = "ball-roll reached the host frame cap before the dump finish check"
-    return result
-
-

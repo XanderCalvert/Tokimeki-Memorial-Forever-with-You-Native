@@ -245,15 +245,26 @@ def load_minigame(
     choice: int | None = None,
     club: str = "baseball",
     mash_every: int = 8,
-    sports: int = taiiku_mod.NEW_GAME_SPORTS,
+    sports: int | None = None,
     run_race: bool = True,
     event: int | None = None,
+    partner: int = 0,
+    load_slot: int | None = None,
+    save_dir: Path = save_mod.DEFAULT_SAVE_DIR,
 ) -> dict:
+    """Open a minigame on new-game values, or on a saved slot's stats and girls."""
     dump_path = Path(dump_path)
     dict_path = DEFAULT_DICT if dict_path is None else Path(dict_path)
     before = dump_hashes(dump_path)
     matched = identify_dump(dump_path)
     dictionary = serifu.load_dictionary(dict_path)
+    saved = None if load_slot is None else save_mod.read_save(save_dir, load_slot, matched["id"])
+    if sports is None:
+        sports = taiiku_mod.NEW_GAME_SPORTS
+        if saved:
+            sports = stats_mod.displayed(saved["stats"])[stats_mod.STAT_NAMES.index("sports")]
+    girls = saved["girls"] if saved else taiiku_mod.new_game_girls()
+    condition = saved["condition"] if saved else 0
     with disc.DiscImage.open(dump_path) as image:
         played = minigame_mod.load_minigame(
             image,
@@ -265,6 +276,9 @@ def load_minigame(
             sports=sports,
             run_race=run_race,
             event=event,
+            condition=condition,
+            girls=girls,
+            partner=partner,
         )
     after = dump_hashes(dump_path)
     if before != after:
@@ -275,8 +289,26 @@ def load_minigame(
         "match": matched["id"],
         "title": matched["title"],
         "minigame": played,
+        "sports": sports,
+        "condition": condition,
+        "girls": girls,
+        "partner": partner,
+        "saved": saved,
+        "loaded_slot": load_slot,
+        "save_dir": Path(save_dir),
         "dump_unchanged": True,
     }
+
+
+def save_minigame(session: dict, slot: int) -> Path:
+    """Write the loaded save back with the girl values the event changed."""
+    if not session.get("saved"):
+        raise HostError("load a save before saving a minigame result")
+    path = save_mod.write_save(
+        session["save_dir"], slot, session["saved"], session["match"], Path(session["dump"])
+    )
+    session["saved_slot"] = slot
+    return path
 
 
 def load_boot(

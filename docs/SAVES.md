@@ -85,6 +85,4 @@ payload blocks:
 - One special name changes girl fields. It is not applied yet.
 - Code at `0x80139040` adjusts the other girls' starting fields. It is
   not decoded.
-- Minigames still start from their own girl fields, separate from the
-  hub save.
 - The kana grid's third page is not decoded.

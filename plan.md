@@ -385,10 +385,11 @@ Practice-match overlay identity is not Confirmed.
 - [x] Transpose the spoon-relay loop
 - [x] Transpose the scavenger intro, borrow walk, and return stretch
 - [x] Transpose the three-legged loop
-- [x] Transpose the ball-rolling player loop
+- [x] Transpose ball rolling with its partners, rivals, and results
 - [x] Transpose the scavenger `0x3104` results loop and `0x1494` aftermath
-- [ ] Transpose ball-rolling partner balls and the dump setup/countdown
-- [ ] Confirm spoon-relay CPU balance visuals from the dump
+- [x] Transpose the spoon-relay ball: slide, balance, drop, and pick-up
+- [x] Pay sports-day placings and keep them in a save
+- [ ] Start sports day from its calendar day in the hub
 - [ ] Identify the practice-match overlay from the dump
 - [ ] Transpose the five club practice-match loops
 - [ ] Transpose the folk-dance loop
@@ -409,17 +410,14 @@ fallback. `--choice 0` runs the spoon-relay loop, `--choice 1`
 runs the scavenger intro, borrow walk, return stretch, `0x3104`
 results, and `0x1494` aftermath, `--choice 2 --event 0` runs the
 three-legged loop, and `--choice 2 --event 1` runs ball rolling
-from `TAIIKU.EXN`; those four can finish. A successful new-game
-scavenger adds +1 to girl 0 field `0x1C2` and +6 to girls 0–12
-field `0x1BE`. TwinBee instructions, practice-match day text, and
+from `TAIIKU.EXN`; those four finish, pay the dump's placing rewards,
+and can read and update a save with `--load` and `--save`. TwinBee instructions, practice-match day text, and
 TACO menu labels follow the same path. The dump stays unchanged.
 The other minigame loops are not Confirmed, so this phase is not
 Done. CPU fall frames use a host RNG seed in place of BIOS `rand`,
 so exact CPU stumble timing is Possible rather than Confirmed.
-Partner balls in ball rolling are not Confirmed. Fade-timer frame
-counts assume one host frame per EXE clock tick, which is Highly
-likely. Results sprite Y for sprites 31–33 uses the race runner
-screen Y, which is Possible. Aftermath helper duration and the
+Fade-timer frame counts assume one host frame per EXE clock tick,
+which is Highly likely. Aftermath helper duration and the
 CD-ready frame are not Confirmed.
 
 ## Phase 12 — Saves and name entry

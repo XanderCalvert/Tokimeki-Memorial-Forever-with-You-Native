@@ -26,6 +26,7 @@ import disc
 import serifu
 import strings
 import taiiku
+import tama
 
 CHOICE_BREAK = 0x71
 SPORTS_DAY_PATH = "/CDROM/TAIIKU/TAI_TX.BIN"
@@ -297,6 +298,9 @@ def load_sports_day(
     sports: int = taiiku.NEW_GAME_SPORTS,
     run_race: bool = True,
     event: int | None = None,
+    condition: int = 0,
+    girls: list[dict] | None = None,
+    partner: int = 0,
 ) -> dict:
     data = image.read_file(SPORTS_DAY_PATH)
     prompt = resolve_bank_string(SPORTS_DAY_SOURCE, data, SPORTS_DAY_PROMPT, dictionary)
@@ -331,20 +335,21 @@ def load_sports_day(
         "three-legged, and ball rolling use TAIIKU physics; scavenger "
         "runs the dump intro, borrow walk, return stretch, results, and aftermath"
     )
+    team = {"sports": sports, "mash_every": mash_every, "condition": condition, "girls": girls}
     if run_race and choice in (0, 1):
         if choice == 0:
-            played_race = taiiku.run_spoon(image, sports=sports, mash_every=mash_every)
+            played_race = taiiku.run_spoon(image, **team)
             rules = "spoon_run"
         else:
-            played_race = taiiku.run_scavenger(image, sports=sports, mash_every=mash_every)
+            played_race = taiiku.run_scavenger(image, **team)
             rules = "scavenger_intro_borrow_return_results"
         note = played_race["note"]
     elif run_race and choice == 2 and event == 0:
-        played_race = taiiku.run_ninin(image, sports=sports, mash_every=mash_every)
+        played_race = taiiku.run_ninin(image, **team)
         rules = "ninin_run"
         note = played_race["note"]
     elif run_race and choice == 2 and event == 1:
-        played_race = taiiku.run_tama(image, sports=sports, mash_every=mash_every)
+        played_race = tama.run_tama(image, partner=partner, **team)
         rules = "tama_run"
         note = played_race["note"]
     payload = {
@@ -459,6 +464,9 @@ def load_minigame(
     sports: int = taiiku.NEW_GAME_SPORTS,
     run_race: bool = True,
     event: int | None = None,
+    condition: int = 0,
+    girls: list[dict] | None = None,
+    partner: int = 0,
 ) -> dict:
     games = catalogue(image)
     if not name or name == "catalogue":
@@ -480,6 +488,9 @@ def load_minigame(
             sports=sports,
             run_race=run_race,
             event=event,
+            condition=condition,
+            girls=girls,
+            partner=partner,
         )
     elif name == "practice-match":
         played = load_practice_match(image, dictionary, club)
