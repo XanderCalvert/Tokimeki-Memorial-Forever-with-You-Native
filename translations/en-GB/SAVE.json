@@ -1,0 +1,32 @@
+{
+  "aadd1844392e7ef7": {
+    "id": "aadd1844392e7ef7",
+    "source_sha256": "eb69a4aeb9f3ad6935abeeb658fc28b17ec43b03d51efb20a429e5aab8d09d7f",
+    "english": "Save"
+  },
+  "8975bee588d0bbcf": {
+    "id": "8975bee588d0bbcf",
+    "source_sha256": "06e430a37a061e7c95606a42a2d16bb3df8dadd89d9058f20e3285fc52359cfd",
+    "english": "Load"
+  },
+  "af8a4b5e1f1396f4": {
+    "id": "af8a4b5e1f1396f4",
+    "source_sha256": "308baa12b31925e944041bae5a6e80eb74134706a5a45e2d1afb4873a8bde34c",
+    "english": "Choose a file to save."
+  },
+  "e036a9e5b0dac7cd": {
+    "id": "e036a9e5b0dac7cd",
+    "source_sha256": "acf5dcf646cb9f2f432a4f091327a2177a3d8e8028196c705d72e39946b6f949",
+    "english": "Choose a file to load."
+  },
+  "ac7f8b6ad86ee9a9": {
+    "id": "ac7f8b6ad86ee9a9",
+    "source_sha256": "7f538cf816e6efcf7219070d23429b743e948cb1424c88387c4fb40b2db3dca4",
+    "english": "Continue playing from this save?"
+  },
+  "fa14d1cd4c7504f7": {
+    "id": "fa14d1cd4c7504f7",
+    "source_sha256": "c897c091bc5fa456055f1cdef3c41c62dce6903a2d79391ea169be7dfa20d4e5",
+    "english": "The save data is broken."
+  }
+}

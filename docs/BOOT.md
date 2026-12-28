@@ -28,11 +28,13 @@ follows title, Game start, name entry, and opening narration. Title
 menu wording was not found as dump text. The host uses Game start and
 Options as PC labels for that first screen.
 
-Name-entry prompts already resolve through the dictionary. The original
-kana grid waits on Phase 12. Original MIPS is not executed yet.
+Name-entry prompts resolve through the dictionary. The keyboard replaces
+the original kana grid. After the narration, Start opens the hub.
+Continue appears on the title when a save exists. See
+[SAVES.md](SAVES.md). Original MIPS is not executed.
 
 ## Gaps
 
-- Original kana grid
-- Saves and continue
+- Kana grid art
+- Options screen
 - Memory-card images

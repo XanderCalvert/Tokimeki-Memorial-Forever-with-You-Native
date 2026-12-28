@@ -38,7 +38,7 @@ images, extracted files, BIOS files, or Japanese script dumps.
 | 9 | Calendar, stats, and hub | Done |
 | 10 | Events and conversations | Done |
 | 11 | Minigames | In progress |
-| 12 | Saves and name entry | Waiting on Phase 6 |
+| 12 | Saves and name entry | Done |
 | 13 | Endings | Waiting on Phase 10 |
 | 14 | Full Rev 4 playthrough | Waiting on Phases 7 to 13 |
 | 15 | Translator workflow | Can start after Phase 3 |
@@ -218,7 +218,7 @@ PC code reads the dump, maps the executable into a RAM image, and follows
 the original path: title, Game start, name entry, opening narration. The
 `0x50` opcode in the opening inserts the full name. Original MIPS is not
 executed yet. Opening movies play from the dump in Phase 8. The original
-kana grid waits on Phase 12.
+kana grid is replaced by the keyboard in Phase 12.
 
 - [x] Load the Rev 4 executable from the dump
 - [x] Replace PlayStation boot and disc I/O with PC code
@@ -424,17 +424,32 @@ CD-ready frame are not Confirmed.
 
 ## Phase 12 — Saves and name entry
 
-**Status:** Waiting on Phase 6
+**Status:** Done
 
 **Goal:** Let a player enter a name, save, and continue on PC.
 
-- [ ] Keep original name-entry flow
-- [ ] Store PC saves outside the dump
-- [ ] Load a saved game back to the same date and stats
-- [ ] Do not commit saves
-- [ ] Decide whether original memory-card images are imported or left aside
+Confirmed on the local Rev 4 dump: `NAME_ENT.EXN` collects surname,
+given name, nickname, birthday, and blood type, and sets Shiori's
+starting fields from both blood types. The original keeps 15 save slots.
+Details are in `docs/SAVES.md`.
+
+Decision: original memory-card images are left aside. Their layout is
+recorded for a later importer.
+
+- [x] Keep original name-entry flow
+- [x] Store PC saves outside the dump
+- [x] Load a saved game back to the same date and stats
+- [x] Do not commit saves
+- [x] Decide whether original memory-card images are imported or left aside
 
 **Done when:** a player can name the protagonist, save, quit, and continue.
+
+**Proof of completion:** `runtime/host.py --boot` goes from name entry
+through the opening to the hub, where Save writes one of 15 slots.
+Continue on the title, or `--hub --load`, returns to the same date,
+stats, and names in a new session. The dump stays unchanged. The other
+girls' starting adjustments and one special name are not decoded or
+applied yet.
 
 ## Phase 13 — Endings
 

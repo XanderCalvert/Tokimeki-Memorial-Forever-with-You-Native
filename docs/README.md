@@ -9,6 +9,7 @@ Start with [EVIDENCE.md](EVIDENCE.md), then follow the game path:
 1. [DISCS.md](DISCS.md) — dump identities and Track 1 layout
 2. [DISC.md](DISC.md) — how the native reader opens a cue/bin
 3. [BOOT.md](BOOT.md) — `SYSTEM.CNF`, `PSX.EXE`, title, name entry
+   and [SAVES.md](SAVES.md) — names, starting fields, save slots
 4. [SCRIPT.md](SCRIPT.md) — unit IDs, controls, dictionary fallback
 5. [GRAPHICS.md](GRAPHICS.md) — dump art for dialogue and the hub
 6. [AUDIO.md](AUDIO.md) — CD-DA, XA, SEQ, SFX, and STR movies

@@ -23,6 +23,8 @@ import event
 import gfx
 import hub as hub_mod
 import minigame as minigame_mod
+import player
+import save as save_mod
 import taiiku as taiiku_mod
 import scene
 import serifu
@@ -132,7 +134,11 @@ def load_hub(
     dump_path: Path,
     dict_path: Path | None = None,
     seed: int | None = None,
+    names: dict | None = None,
+    load_slot: int | None = None,
+    save_dir: Path = save_mod.DEFAULT_SAVE_DIR,
 ) -> dict:
+    """Open the hub on a new game, a named new game, or a saved slot."""
     dump_path = Path(dump_path)
     dict_path = DEFAULT_DICT if dict_path is None else Path(dict_path)
     before = dump_hashes(dump_path)
@@ -140,7 +146,14 @@ def load_hub(
     dictionary = serifu.load_dictionary(dict_path)
     with disc.DiscImage.open(dump_path) as image:
         assets = gfx.load_assets(image)
-        game = hub_mod.new_game(image, dictionary)
+        rng = stats_mod.new_rng(seed)
+        profile = None
+        if names is not None and load_slot is None:
+            profile = player.make_profile(player.load_tables(image), rng, **names)
+        game = hub_mod.new_game(image, dictionary, profile)
+        if load_slot is not None:
+            save_mod.restore(game, save_mod.read_save(save_dir, load_slot, matched["id"]))
+            hub_mod.refresh_prompt(game, image, dictionary)
         graphics = gfx.hub_graphics(assets, game)
     after = dump_hashes(dump_path)
     if before != after:
@@ -155,9 +168,31 @@ def load_hub(
         "game": game,
         "assets": assets,
         "dictionary": dictionary,
-        "rng": stats_mod.new_rng(seed),
+        "rng": rng,
+        "save_dir": Path(save_dir),
+        "loaded_slot": load_slot,
         "dump_unchanged": True,
     }
+
+
+def save_hub(session: dict, slot: int) -> Path:
+    path = save_mod.write_save(
+        session["save_dir"], slot, session["game"], session["match"], Path(session["dump"])
+    )
+    session["saved_slot"] = slot
+    return path
+
+
+def load_hub_slot(session: dict, slot: int) -> dict:
+    """Swap a saved slot into an open hub session."""
+    payload = save_mod.read_save(session["save_dir"], slot, session["match"])
+    save_mod.restore(session["game"], payload)
+    with disc.DiscImage.open(Path(session["dump"])) as image:
+        hub_mod.refresh_prompt(session["game"], image, session["dictionary"])
+    session["graphics"] = gfx.hub_graphics(session["assets"], session["game"])
+    session["hub"] = hub_mod.public_state(session["game"])
+    session["loaded_slot"] = slot
+    return session
 
 
 def apply_hub_commands(session: dict, commands: list[str]) -> dict:

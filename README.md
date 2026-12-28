@@ -115,6 +115,11 @@ opening a window. Pass `--choice 0` or `--choice 1` with `--headless`
 to print one branch. Pass `--boot --start --surname Alex --given-name Smith`
 with `--headless` to print the opening path.
 
+After the opening, Start goes to the hub. Save there writes one of 15
+slots in `saves/`, and Continue on the title loads one. The same works
+from the command line: `--hub --surname Alex --given-name Smith --save 1`,
+then `--hub --load 1`. Pass `--save-dir` to keep saves elsewhere.
+
 ## Tests
 
 ```powershell

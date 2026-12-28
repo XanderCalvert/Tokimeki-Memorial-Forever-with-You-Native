@@ -20,6 +20,8 @@ from session import (
     PROOF_UNIT_ID,
     HostError,
     apply_hub_commands,
+    load_hub_slot,
+    save_hub,
     load_audio,
     load_boot,
     load_hub,
@@ -41,6 +43,8 @@ import minigame as minigame_mod
 import taiiku as taiiku_mod
 import movie
 import nbn
+import player
+import save as save_mod
 import scene as scene_mod
 import seq
 import serifu
@@ -236,6 +240,19 @@ def format_hub(session: dict) -> str:
     for name, value in hub["stats"].items():
         label = hub["stat_labels"][name]["text"]
         lines.append(f"hub_stat: {name}={value} {label}")
+    profile = hub.get("profile")
+    if profile:
+        lines.append(f"player: {profile['surname']} {profile['given_name']} ({profile['nickname']})")
+        lines.append("player_birthday: {:02d}-{:02d} blood={}".format(*profile["birthday"], profile["blood"]))
+        lines.append(
+            "shiori_birthday: {:02d}-{:02d} blood={}".format(
+                *profile["shiori_birthday"], profile["shiori_blood"]
+            )
+        )
+    if session.get("loaded_slot"):
+        lines.append(f"loaded_slot: {session['loaded_slot']}")
+    if session.get("saved_slot"):
+        lines.append(f"saved_slot: {session['saved_slot']}")
     if hub.get("last_command"):
         lines.append(f"hub_command: {hub['last_command']}")
         lines.append(f"hub_fail: {'yes' if hub['last_fail'] else 'no'}")
@@ -1150,14 +1167,51 @@ HUB_COMMAND_LABELS = (
 )
 
 
-def show_hub_window(session: dict) -> None:
+def pick_slot(parent, session: dict, title: str, saving: bool) -> int | None:
+    """Show the 15 save slots and return the chosen one."""
     import tkinter as tk
     from tkinter import ttk
+
+    rows = {row["slot"]: row for row in save_mod.list_saves(session["save_dir"], session["match"])}
+    chosen: dict = {"slot": None}
+    window = tk.Toplevel(parent)
+    window.title(title)
+    window.transient(parent)
+    ttk.Label(window, text=title, padding=8).pack(anchor=tk.W)
+
+    def take(slot: int) -> None:
+        chosen["slot"] = slot
+        window.destroy()
+
+    for slot in range(1, save_mod.SLOT_COUNT + 1):
+        row = rows.get(slot)
+        if row is None:
+            text = f"{slot:2d}  (empty)"
+        elif "error" in row:
+            text = f"{slot:2d}  {row['error']}"
+        else:
+            text = f"{slot:2d}  {row['date']}  {row['name']} ({row['nickname']})"
+        usable = saving or (row is not None and "error" not in row)
+        ttk.Button(
+            window,
+            text=text,
+            command=lambda value=slot: take(value),
+            state=tk.NORMAL if usable else tk.DISABLED,
+        ).pack(fill=tk.X, padx=8, pady=1)
+    ttk.Button(window, text="Cancel", command=window.destroy).pack(anchor=tk.E, padx=8, pady=8)
+    window.grab_set()
+    parent.wait_window(window)
+    return chosen["slot"]
+
+
+def show_hub_window(session: dict) -> None:
+    import tkinter as tk
+    from tkinter import messagebox, ttk
 
     zoom = 2
     root = tk.Tk()
     root.title("Tokimeki Memorial: Forever with You — Native")
-    root.geometry("760x700+40+40")
+    root.geometry("760x790+40+40")
     root.lift()
 
     frame = ttk.Frame(root, padding=12)
@@ -1194,8 +1248,10 @@ def show_hub_window(session: dict) -> None:
         canvas.create_image(0, 0, image=photo, anchor=tk.NW, tags="screen")
         canvas.tag_raise(prompt)
         canvas.itemconfigure(prompt, text=hub["prompt"]["text"])
+        profile = hub["profile"]
+        who = f"  {profile['surname']} {profile['given_name']}" if profile else ""
         date_label.configure(
-            text=f"Hub  {hub['date']}  {hub['weekday_key']}"
+            text=f"Hub  {hub['date']}  {hub['weekday_key']}{who}"
         )
         shown = "  ".join(
             f"{hub['stat_labels'][name]['text']} {value}"
@@ -1210,6 +1266,36 @@ def show_hub_window(session: dict) -> None:
         apply_hub_commands(session, [command])
         render()
 
+    def save_game() -> None:
+        labels = session["hub"]["save_labels"]
+        slot = pick_slot(root, session, labels["save_prompt"]["text"], saving=True)
+        if slot is None:
+            return
+        if save_mod.slot_path(session["save_dir"], slot).is_file() and not messagebox.askyesno(
+            labels["save"]["text"], f"Replace the save in slot {slot}?", parent=root
+        ):
+            return
+        try:
+            save_hub(session, slot)
+        except (save_mod.SaveError, OSError) as exc:
+            messagebox.showerror(labels["save"]["text"], str(exc), parent=root)
+            return
+        status.configure(text=f"Saved to slot {slot}.")
+
+    def load_game() -> None:
+        labels = session["hub"]["save_labels"]
+        slot = pick_slot(root, session, labels["load_prompt"]["text"], saving=False)
+        if slot is None or not messagebox.askyesno(
+            labels["load"]["text"], labels["continue_prompt"]["text"], parent=root
+        ):
+            return
+        try:
+            load_hub_slot(session, slot)
+        except (save_mod.SaveError, OSError) as exc:
+            messagebox.showerror(labels["load"]["text"], str(exc), parent=root)
+            return
+        render()
+
     for index, (command, label) in enumerate(HUB_COMMAND_LABELS):
         ttk.Button(
             buttons,
@@ -1218,6 +1304,15 @@ def show_hub_window(session: dict) -> None:
         ).grid(row=index // 4, column=index % 4, padx=4, pady=4, sticky=tk.EW)
     for column in range(4):
         buttons.columnconfigure(column, weight=1)
+    files = ttk.Frame(frame)
+    files.pack(fill=tk.X, pady=(4, 0))
+    save_button = ttk.Button(files, text=session["hub"]["save_labels"]["save"]["text"], command=save_game)
+    save_button.pack(side=tk.LEFT, padx=4)
+    if not session["hub"]["profile"]:
+        save_button.configure(state=tk.DISABLED)
+    ttk.Button(
+        files, text=session["hub"]["save_labels"]["load"]["text"], command=load_game
+    ).pack(side=tk.LEFT, padx=4)
     ttk.Label(
         frame,
         text="Dump art from the player's disc. Night bedroom lighting is not Confirmed.",
@@ -1227,9 +1322,10 @@ def show_hub_window(session: dict) -> None:
     root.mainloop()
 
 
-def show_boot_window(session: dict) -> None:
+def show_boot_window(session: dict) -> dict | None:
+    """Run title and name entry. Return the hub request, or None when closed."""
     import tkinter as tk
-    from tkinter import ttk
+    from tkinter import messagebox, ttk
 
     root = tk.Tk()
     root.title("Tokimeki Memorial: Forever with You — Native")
@@ -1263,6 +1359,8 @@ def show_boot_window(session: dict) -> None:
         "page_index": 0,
         "intro_index": 0,
         "fields": {},
+        "names": {},
+        "result": None,
     }
 
     def clear(widget) -> None:
@@ -1289,6 +1387,10 @@ def show_boot_window(session: dict) -> None:
         ttk.Button(buttons, text="Game start", command=start_game).pack(
             side=tk.LEFT, padx=(0, 8)
         )
+        if save_mod.list_saves(session["save_dir"], session["match"]):
+            ttk.Button(buttons, text="Continue", command=continue_game).pack(
+                side=tk.LEFT, padx=(0, 8)
+            )
         ttk.Button(buttons, text="Play movies", command=play_opening_movies).pack(
             side=tk.LEFT, padx=(0, 8)
         )
@@ -1314,6 +1416,15 @@ def show_boot_window(session: dict) -> None:
             ["konami", "open"],
         )
 
+    def finish(result: dict) -> None:
+        state["result"] = result
+        close_boot()
+
+    def continue_game() -> None:
+        slot = pick_slot(root, session, "Continue", saving=False)
+        if slot is not None:
+            finish({"load_slot": slot})
+
     def start_game() -> None:
         sound.stop()
         state["session"] = continue_boot(state["session"], started=True)
@@ -1337,12 +1448,48 @@ def show_boot_window(session: dict) -> None:
             entry.insert(0, default)
             entry.pack(side=tk.LEFT, fill=tk.X, expand=True)
             state["fields"][label] = entry
+        blood_types = ("", *player.BLOOD_TYPES)
+        for label in ("Your birthday", "Shiori's birthday"):
+            row = ttk.Frame(form)
+            row.pack(fill=tk.X, pady=2)
+            ttk.Label(row, text=label, width=16).pack(side=tk.LEFT)
+            entry = ttk.Entry(row, width=8)
+            entry.pack(side=tk.LEFT)
+            ttk.Label(row, text="MM-DD   Blood type").pack(side=tk.LEFT, padx=6)
+            blood = ttk.Combobox(row, values=blood_types, width=4, state="readonly")
+            blood.pack(side=tk.LEFT)
+            ttk.Label(row, text="blank picks one at random").pack(side=tk.LEFT, padx=6)
+            state["fields"][label] = (entry, blood)
         ttk.Button(buttons, text="Confirm", command=confirm_names).pack(side=tk.RIGHT)
 
     def confirm_names() -> None:
         surname = state["fields"]["Surname"].get()
         given_name = state["fields"]["Given name"].get()
         nickname = state["fields"]["Nickname"].get()
+        names = {}
+        try:
+            for label, prefix in (("Your birthday", ""), ("Shiori's birthday", "shiori_")):
+                entry, blood = state["fields"][label]
+                text = entry.get().strip()
+                names[f"{prefix}birthday"] = player.parse_birthday(text) if text else None
+                names[f"{prefix}blood"] = blood.get() or None
+        except player.PlayerError as exc:
+            messagebox.showerror("Name entry", str(exc), parent=root)
+            return
+        # Settle empty fields now so the narration and the save agree.
+        with disc.DiscImage.open(Path(session["dump"])) as image:
+            profile = player.make_profile(
+                player.load_tables(image),
+                stats_mod.new_rng(),
+                surname=surname,
+                given_name=given_name,
+                nickname=nickname,
+                **names,
+            )
+        state["names"] = profile
+        surname, given_name, nickname = (
+            profile[key] for key in ("surname", "given_name", "nickname")
+        )
         state["session"] = continue_boot(
             state["session"],
             started=True,
@@ -1392,6 +1539,9 @@ def show_boot_window(session: dict) -> None:
         status.configure(text="Opening complete")
         set_body("The opening narration is finished.")
         ttk.Button(buttons, text="Close", command=root.destroy).pack(side=tk.RIGHT)
+        ttk.Button(
+            buttons, text="Start", command=lambda: finish({"names": state["names"]})
+        ).pack(side=tk.RIGHT, padx=(0, 8))
 
     def on_advance(_event=None) -> None:
         screen = state["session"]["boot"]["screen"]
@@ -1409,6 +1559,7 @@ def show_boot_window(session: dict) -> None:
     root.protocol("WM_DELETE_WINDOW", close_boot)
     show_title()
     root.mainloop()
+    return state["result"]
 
 
 def photo_from_rgb(frame: dict, zoom: int = 2):
@@ -1663,6 +1814,29 @@ def main(argv: list[str] | None = None) -> int:
         default="",
         help="Nickname collected at name entry",
     )
+    parser.add_argument("--birthday", help="Player birthday as MM-DD")
+    parser.add_argument("--blood", choices=list(player.BLOOD_TYPES), help="Player blood type")
+    parser.add_argument("--shiori-birthday", help="Shiori's birthday as MM-DD")
+    parser.add_argument(
+        "--shiori-blood", choices=list(player.BLOOD_TYPES), help="Shiori's blood type"
+    )
+    parser.add_argument(
+        "--save",
+        type=int,
+        metavar="SLOT",
+        help="With --hub, save to a slot after the commands run",
+    )
+    parser.add_argument(
+        "--load",
+        type=int,
+        metavar="SLOT",
+        help="With --hub, continue from a saved slot",
+    )
+    parser.add_argument(
+        "--save-dir",
+        default=str(save_mod.DEFAULT_SAVE_DIR),
+        help="Folder for PC saves, default saves/",
+    )
     parser.add_argument(
         "--headless",
         action="store_true",
@@ -1672,11 +1846,34 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         if args.hub:
-            session = load_hub(Path(args.dump), Path(args.dict), seed=args.seed)
+            names = None
+            if args.surname:
+                names = {
+                    "surname": args.surname,
+                    "given_name": args.given_name,
+                    "nickname": args.nickname,
+                    "birthday": args.birthday and player.parse_birthday(args.birthday),
+                    "blood": args.blood,
+                    "shiori_birthday": args.shiori_birthday
+                    and player.parse_birthday(args.shiori_birthday),
+                    "shiori_blood": args.shiori_blood,
+                }
+            session = load_hub(
+                Path(args.dump),
+                Path(args.dict),
+                seed=args.seed,
+                names=names,
+                load_slot=args.load,
+                save_dir=Path(args.save_dir),
+            )
             if args.command:
                 apply_hub_commands(session, args.command)
+            if args.save is not None:
+                save_hub(session, args.save)
         elif args.command:
             raise HostError("--command needs --hub")
+        elif args.save is not None or args.load is not None:
+            raise HostError("--save and --load need --hub")
         elif args.movie:
             movie_name = "konami" if args.movie == "all" else args.movie
             session = load_audio(Path(args.dump), "movie", movie_name)
@@ -1697,6 +1894,7 @@ def main(argv: list[str] | None = None) -> int:
                 given_name=args.given_name if args.start or args.surname else "",
                 nickname=args.nickname,
             )
+            session["save_dir"] = Path(args.save_dir)
         elif args.minigame is not None:
             session = load_minigame(
                 Path(args.dump),
@@ -1739,6 +1937,9 @@ def main(argv: list[str] | None = None) -> int:
         tim.TimError,
         gfx.GfxError,
         hub_mod.HubError,
+        player.PlayerError,
+        save_mod.SaveError,
+        OSError,
         minigame_mod.MinigameError,
         taiiku_mod.TaiikuError,
         calendar_mod.CalendarError,
@@ -1786,8 +1987,20 @@ def main(argv: list[str] | None = None) -> int:
                 show_minigame_window(session)
     elif args.boot:
         print(format_boot(session), flush=True)
-        if not args.headless:
-            show_boot_window(session)
+        request = None if args.headless else show_boot_window(session)
+        if request:
+            try:
+                hub_session = load_hub(
+                    Path(args.dump),
+                    Path(args.dict),
+                    seed=args.seed,
+                    save_dir=Path(args.save_dir),
+                    **request,
+                )
+            except (HostError, player.PlayerError, save_mod.SaveError, OSError) as exc:
+                print(f"error: {exc}", file=sys.stderr)
+                return 2
+            show_hub_window(hub_session)
     elif args.scene:
         print(format_scene(session), flush=True)
         if not args.headless:
