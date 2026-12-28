@@ -4,9 +4,10 @@ Confirmed on the local Rev 4 dump: sports-day text lives in
 `TAIIKU/TAI_TX.BIN` and uses the `0x71` choice separator; club practice
 match text lives in `SHIAI/SIAI_TX.BIN`; TwinBee instructions live in
 `BUNKA/TWINBEE.BIN`; `TACO.EXN` holds GAME START, SCORES, and GAME OVER.
-Spoon-relay, scavenger-run, three-legged, and ball-roll physics come from
-`TAIIKU.EXN`. Other race, match, shooter, and stall loops are not
-Confirmed yet.
+Spoon-relay, scavenger, three-legged, and ball-roll physics come from
+`TAIIKU.EXN`. Scavenger results write dump girl fields, then the
+aftermath leaves the event. Other race, match, shooter, and stall
+loops are not Confirmed yet.
 """
 from __future__ import annotations
 
@@ -328,7 +329,7 @@ def load_sports_day(
     note = (
         "sports-day menus load from the dump; spoon relay, scavenger, "
         "three-legged, and ball rolling use TAIIKU physics; scavenger "
-        "runs the dump intro, borrow walk, and return stretch"
+        "runs the dump intro, borrow walk, return stretch, results, and aftermath"
     )
     if run_race and choice in (0, 1):
         if choice == 0:
@@ -336,7 +337,7 @@ def load_sports_day(
             rules = "spoon_run"
         else:
             played_race = taiiku.run_scavenger(image, sports=sports, mash_every=mash_every)
-            rules = "scavenger_intro_borrow_return"
+            rules = "scavenger_intro_borrow_return_results"
         note = played_race["note"]
     elif run_race and choice == 2 and event == 0:
         played_race = taiiku.run_ninin(image, sports=sports, mash_every=mash_every)

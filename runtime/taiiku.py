@@ -16,7 +16,8 @@ scavenger borrow walk uses EXE d-pad steps, pickup grid slots, and
 pad trigger `0x20` after the dump 41-frame gate. The scavenger intro
 mashes until scroll 320, borrow auto-scroll adds `0x18000` until 640,
 and the return stretch mashes until scroll 1025 and the dump finish
-check.
+check. After the return fade, overlay `0x3104` writes girl fields
+`0x1C2` and `0x1BE`, then `0x1494` leaves the scavenger.
 """
 from __future__ import annotations
 
@@ -218,6 +219,26 @@ def load_overlay(image: disc.DiscImage) -> bytes:
         raise TaiikuError("TAIIKU scavenger return scroll gate missing")
     if struct.unpack_from("<I", data, 0x3084)[0] != 0x0C021894:
         raise TaiikuError("TAIIKU scavenger return fade call missing")
+    if struct.unpack_from("<I", data, 0x31D8)[0] != 0x0C0218B4:
+        raise TaiikuError("TAIIKU scavenger results fade call missing")
+    if struct.unpack_from("<I", data, 0x32AC)[0] != 0x854A0832:
+        raise TaiikuError("TAIIKU scavenger results sprite Y read missing")
+    if struct.unpack_from("<I", data, 0x340C)[0] != 0x0C011848:
+        raise TaiikuError("TAIIKU scavenger results CD wait missing")
+    if struct.unpack_from("<I", data, 0x3464)[0] != 0x0C021894:
+        raise TaiikuError("TAIIKU scavenger results fade-out missing")
+    if struct.unpack_from("<I", data, 0x3474)[0] != 0x906394DC:
+        raise TaiikuError("TAIIKU scavenger results girl flag missing")
+    if struct.unpack_from("<I", data, 0x35C4)[0] != 0x0C010A02:
+        raise TaiikuError("TAIIKU scavenger results mode advance missing")
+    if struct.unpack_from("<I", data, 0x1494)[0] != 0x3C0E800E:
+        raise TaiikuError("TAIIKU scavenger aftermath missing")
+    if struct.unpack_from("<I", data, 0x15FC)[0] != 0x0C010A02:
+        raise TaiikuError("TAIIKU scavenger aftermath exit missing")
+    if struct.unpack_from("<I", data, 0x5BBC)[0] != 0xA4390832:
+        raise TaiikuError("TAIIKU scavenger result sprite Y write missing")
+    if struct.unpack_from("<I", data, 0x6240)[0] != 0xA02794E0:
+        raise TaiikuError("TAIIKU scavenger finish rank write missing")
     return data
 
 
@@ -511,10 +532,13 @@ class KariBorrow:
         self.pickup_timer = 0
         self.hold = BORROW_HOLD
         self.target = self._choose_target()
+        self.place = self.rng.randrange(10)
         self.slot = None
         self.picked = False
         self.finished = False
         self.frames = 0
+        self.hold_flag = BORROW_HOLD
+        self.result_y = 0
 
     def _choose_target(self) -> int:
         while True:
@@ -573,6 +597,10 @@ class KariBorrow:
                     self.pickup_timer = 0
             return self.snapshot()
         if self.character_visible() and self.hold == BORROW_HOLD:
+            self.hold_flag = 255
+            self.result_y = (self.place * 32 - self.scroll_hi + 480) & 0xFFFF
+            if self.result_y >= 0x8000:
+                self.result_y -= 0x10000
             self.finished = True
         return self.snapshot()
 
@@ -587,6 +615,8 @@ class KariBorrow:
             "slot": self.slot,
             "picked": self.picked,
             "finished": self.finished,
+            "place": self.place,
+            "result_y": self.result_y,
         }
 
 
@@ -642,6 +672,16 @@ FADE_IN_STEP = 4
 FADE_IN_GATE = 126
 FADE_IN_DONE = 128
 FADE_OUT_GATE = 3
+RESULT_WAIT = 121
+RESULT_Y_GATE = -159
+GIRL_STRIDE = 56
+GIRL_INIT_COUNT = 16
+GIRL_RESULT_COUNT = 13
+GIRL_1C2_START = 50
+GIRL_1BE_START = 0
+RESULT_MAP_ADDR = 0x80149858
+RESULT_GIRL_ADDR = 0x801497C4
+NEW_GAME_ELIGIBLE = (0, 12)
 
 
 class ExeFade:
@@ -677,6 +717,62 @@ class ExeFade:
         return 0
 
 
+def new_game_girls() -> list[dict]:
+    girls = []
+    for girl_id in range(GIRL_INIT_COUNT):
+        girls.append(
+            {
+                "id": girl_id,
+                "field_1c2": GIRL_1C2_START,
+                "field_1be": GIRL_1BE_START,
+                "eligible": girl_id in NEW_GAME_ELIGIBLE,
+            }
+        )
+    return girls
+
+
+def kari_new_game_94ec(overlay: bytes) -> int:
+    mapping = read_halfs(overlay, RESULT_MAP_ADDR, 12)
+    eligible = [girl_id for girl_id in range(11) if girl_id in NEW_GAME_ELIGIBLE]
+    if not eligible:
+        raise TaiikuError("TAIIKU scavenger new-game girl picker has no eligible girl")
+    return mapping[eligible[0]]
+
+
+def apply_scavenger_results(
+    girls: list[dict],
+    flag_94dc: int,
+    flag_94ec: int,
+    flag_94e0: int,
+    flag_94e1: int,
+    girl_table: list[int],
+) -> dict:
+    if flag_94dc < 11:
+        girls[flag_94dc]["field_1c2"] += 2
+        girl_id = flag_94dc
+        delta_1c2 = 2
+    else:
+        girl_id = girl_table[flag_94ec]
+        girls[girl_id]["field_1c2"] += 1
+        delta_1c2 = 1
+    if flag_94e0 == 1:
+        delta_1be = 6
+    elif flag_94e1 == 1:
+        delta_1be = 3
+    else:
+        delta_1be = 0
+    if delta_1be:
+        for girl_id_bonus in range(GIRL_RESULT_COUNT):
+            girls[girl_id_bonus]["field_1be"] += delta_1be
+    return {
+        "girl_id": girl_id,
+        "delta_1c2": delta_1c2,
+        "delta_1be": delta_1be,
+        "field_1c2": girls[girl_id]["field_1c2"],
+        "field_1be": [girls[index]["field_1be"] for index in range(GIRL_RESULT_COUNT)],
+    }
+
+
 class KariHunt:
     def __init__(
         self,
@@ -684,6 +780,7 @@ class KariHunt:
         sports: int = NEW_GAME_SPORTS,
         seed: int = 1,
     ) -> None:
+        self.overlay = overlay
         self.race = KariRace(overlay, sports)
         self.borrow = KariBorrow(seed)
         self.fade = ExeFade()
@@ -691,11 +788,27 @@ class KariHunt:
         self.phase = "fade_in"
         self.intro_state = 0
         self.return_state = 0
+        self.results_state = 0
+        self.aftermath_state = 0
         self.frames = 0
         self.finished = False
         self.intro_finished = False
         self.borrow_finished = False
         self.return_finished = False
+        self.results_finished = False
+        self.aftermath_finished = False
+        self.girls = new_game_girls()
+        self.flag_94dc = 255
+        self.flag_94ec = kari_new_game_94ec(overlay)
+        self.flag_94e0 = 0
+        self.flag_94e1 = 0
+        self.girl_table = read_words(overlay, RESULT_GIRL_ADDR, 12)
+        self.result_y = [0, 0, 0, 0]
+        self.cd_ready = False
+        self.stats_applied = False
+        self.result_girl = None
+        self.result_delta_1c2 = 0
+        self.result_delta_1be = 0
 
     def tick(self, held: int = 0, trig: int = 0, pad: int = 0) -> dict:
         if self.finished:
@@ -727,12 +840,28 @@ class KariHunt:
                 self.return_state = 1
             if self.return_state == 1 and self.race.finished:
                 self.return_state = 2
+                self.flag_94e0 = 1
                 self.fade.reset()
                 self.phase = "fade_out"
             return self.snapshot()
-        if self.fade.fade_out():
-            self.return_finished = True
-            self.finished = True
+        if self.phase == "fade_out":
+            if self.fade.fade_out():
+                self.return_finished = True
+                self.flag_94dc = 255
+                self.result_y = [
+                    self.borrow.result_y,
+                    self.race.runners[1].sprite_y,
+                    self.race.runners[2].sprite_y,
+                    self.race.runners[3].sprite_y,
+                ]
+                self.results_state = 0
+                self.fade.reset()
+                self.phase = "results"
+            return self.snapshot()
+        if self.phase == "results":
+            self._tick_results()
+            return self.snapshot()
+        self._tick_aftermath()
         return self.snapshot()
 
     def _tick_borrow(self, held: int, trig: int) -> None:
@@ -749,7 +878,61 @@ class KariHunt:
         self.borrow.tick(held, trig)
         if self.borrow.finished:
             self.borrow_finished = True
+            self.flag_94dc = 255
             self.phase = "return_run"
+
+    def _tick_results(self) -> None:
+        if self.results_state == 0:
+            self.fade.reset()
+            self.results_state = 1
+            return
+        if self.results_state == 1:
+            if self.fade.fade_in():
+                self.cd_ready = True
+                self.results_state = 2
+            return
+        if self.results_state == 2:
+            if all(value >= RESULT_Y_GATE for value in self.result_y):
+                self.fade.reset()
+                self.results_state = 3
+            return
+        if self.results_state == 3:
+            if self.fade.elapsed() >= RESULT_WAIT:
+                self.results_state = 4
+            return
+        if self.results_state == 4:
+            if self.cd_ready:
+                self.fade.reset()
+                self.results_state = 5
+            return
+        if self.results_state == 5:
+            if self.fade.elapsed() >= RESULT_WAIT:
+                self.fade.reset()
+                self.results_state = 6
+            return
+        if self.fade.fade_out():
+            applied = apply_scavenger_results(
+                self.girls,
+                self.flag_94dc,
+                self.flag_94ec,
+                self.flag_94e0,
+                self.flag_94e1,
+                self.girl_table,
+            )
+            self.stats_applied = True
+            self.result_girl = applied["girl_id"]
+            self.result_delta_1c2 = applied["delta_1c2"]
+            self.result_delta_1be = applied["delta_1be"]
+            self.results_finished = True
+            self.aftermath_state = 0
+            self.phase = "aftermath"
+
+    def _tick_aftermath(self) -> None:
+        if self.aftermath_state < 6:
+            self.aftermath_state += 1
+            return
+        self.aftermath_finished = True
+        self.finished = True
 
     def snapshot(self) -> dict:
         race = self.race.snapshot()
@@ -764,12 +947,28 @@ class KariHunt:
                 "intro_finished": self.intro_finished,
                 "borrow_finished": self.borrow_finished,
                 "return_finished": self.return_finished,
+                "results_finished": self.results_finished,
+                "aftermath_finished": self.aftermath_finished,
+                "results_state": self.results_state,
+                "aftermath_state": self.aftermath_state,
                 "borrow_frames": borrow["frames"],
                 "borrow_target": borrow["target"],
                 "borrow_state": borrow["state"],
                 "player_x": borrow["player_x"],
                 "player_y_walk": borrow["player_y"],
                 "fade": self.fade.fade,
+                "flag_94dc": self.flag_94dc,
+                "flag_94ec": self.flag_94ec,
+                "flag_94e0": self.flag_94e0,
+                "flag_94e1": self.flag_94e1,
+                "result_y": list(self.result_y),
+                "result_girl": self.result_girl,
+                "result_delta_1c2": self.result_delta_1c2,
+                "result_delta_1be": self.result_delta_1be,
+                "girl_1c2": self.girls[self.result_girl]["field_1c2"]
+                if self.result_girl is not None
+                else self.girls[0]["field_1c2"],
+                "girl_1be": [girl["field_1be"] for girl in self.girls[:GIRL_RESULT_COUNT]],
             }
         )
         return race
@@ -804,17 +1003,21 @@ def run_scavenger(
     result["cpu_vmax"] = list(hunt.race.cpu_vmax)
     result["cpu_thresh"] = list(hunt.race.cpu_thresh)
     result["goal_tbl"] = list(hunt.race.goal_tbl)
-    result["rules"] = "scavenger_intro_borrow_return"
+    result["rules"] = "scavenger_intro_borrow_return_results"
     result["note"] = (
-        "scavenger intro, borrow walk, and return stretch use dump TAIIKU "
-        "physics; target choice uses a host RNG seed"
+        "scavenger intro, borrow walk, return stretch, results, and aftermath "
+        "use dump TAIIKU flow; target and 94D8 use a host RNG seed"
     )
     if not hunt.intro_finished:
         result["note"] = "scavenger intro reached the host frame cap before scroll 320"
     elif not hunt.borrow_finished:
         result["note"] = "scavenger borrow reached the host frame cap before the dump finish check"
-    elif not hunt.finished:
+    elif not hunt.return_finished:
         result["note"] = "scavenger return reached the host frame cap before the dump finish check"
+    elif not hunt.results_finished:
+        result["note"] = "scavenger results reached the host frame cap before the dump stat writes"
+    elif not hunt.finished:
+        result["note"] = "scavenger aftermath reached the host frame cap before the dump exit"
     return result
 
 

@@ -309,6 +309,18 @@ def format_minigame(session: dict) -> str:
                 lines.append(
                     f"minigame_return_finished: {'yes' if race['return_finished'] else 'no'}"
                 )
+            if "results_finished" in race:
+                lines.append(
+                    f"minigame_results_finished: {'yes' if race['results_finished'] else 'no'}"
+                )
+            if "aftermath_finished" in race:
+                lines.append(
+                    f"minigame_aftermath_finished: {'yes' if race['aftermath_finished'] else 'no'}"
+                )
+            if race.get("result_girl") is not None:
+                lines.append(f"minigame_result_girl: {race['result_girl']}")
+                lines.append(f"minigame_result_1c2: {race['girl_1c2']}")
+                lines.append(f"minigame_result_1be: {race['result_delta_1be']}")
     for line in played.get("lines") or []:
         lines.append(
             f"minigame_line: {line['id']} language={line['language']} {line['text']}"
@@ -472,7 +484,7 @@ def play_scavenger_window(session: dict) -> None:
     canvas.pack(pady=(8, 8))
     hint = ttk.Label(
         frame,
-        text="Intro: mash Space. Borrow: arrows walk, Space picks up. Return: mash Space.",
+        text="Intro: mash Space. Borrow: arrows walk, Space picks up. Return: mash Space. Results wait on dump timers.",
     )
     hint.pack(anchor=tk.W)
     ttk.Button(frame, text="Close", command=root.destroy).pack(anchor=tk.E, pady=(8, 0))
@@ -561,7 +573,13 @@ def play_scavenger_window(session: dict) -> None:
             )
             draw()
         if snap["finished"]:
-            status.configure(text=status.cget("text") + "  finished")
+            extra = ""
+            if snap.get("result_girl") is not None:
+                extra = (
+                    f"  girl {snap['result_girl']}  "
+                    f"1C2 {snap['girl_1c2']}  1BE +{snap['result_delta_1be']}"
+                )
+            status.configure(text=status.cget("text") + extra + "  finished")
             return
         held["after"] = root.after(16, step)
 
