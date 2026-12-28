@@ -35,10 +35,12 @@ screen, name entry, and opening narration. It can also play the first
 Shiori encounter and draw dialogue and hub screens from dump art.
 It can also play dump CD-DA, XA voice, sequenced music, sound effects,
 and opening movies. The hub starts on 95-04-04, runs dump daily
-commands, and shows dictionary-backed prompts. `--scene` now walks the
+commands, and shows dictionary-backed prompts. On 95-06-03 it starts
+the sports-day menu. `--scene` now walks the
 dump GEKO conversation tables for that first encounter. `--minigame`
 lists dump minigames and can open the sports-day menu, TwinBee
-instructions, practice-match text, and TACO overlay labels.
+instructions, practice-match text from `RENSYU.EXN`, and TACO overlay
+labels.
 `--minigame sports-day --choice 0` runs the spoon-relay loop,
 `--choice 1` runs the scavenger intro, borrow walk, return stretch, results, and aftermath, `--choice 2 --event 0`
 runs the three-legged loop, and `--choice 2 --event 1` runs ball

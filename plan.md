@@ -377,7 +377,8 @@ practice-match text is in `SHIAI/SIAI_TX.BIN`, TwinBee instructions
 are in `BUNKA/TWINBEE.BIN`, and `TACO.EXN` holds GAME START, SCORES,
 and GAME OVER. Sports-day choices use `0x71`. Overlay mapping for
 BUNKASAI and EN_NICHI is Highly likely from directory names.
-Practice-match overlay identity is not Confirmed.
+Practice matches load `RENSYU.EXN`. Sports day starts from
+`CALROM.NBN` day type 4.
 
 - [x] Identify minigame entry points from the dump
 - [x] Keep minigame text on the dictionary path
@@ -389,8 +390,8 @@ Practice-match overlay identity is not Confirmed.
 - [x] Transpose the scavenger `0x3104` results loop and `0x1494` aftermath
 - [x] Transpose the spoon-relay ball: slide, balance, drop, and pick-up
 - [x] Pay sports-day placings and keep them in a save
-- [ ] Start sports day from its calendar day in the hub
-- [ ] Identify the practice-match overlay from the dump
+- [x] Start sports day from its calendar day in the hub
+- [x] Identify the practice-match overlay from the dump
 - [ ] Transpose the five club practice-match loops
 - [ ] Transpose the folk-dance loop
 - [ ] Transpose the TwinBee loop
@@ -411,7 +412,9 @@ runs the scavenger intro, borrow walk, return stretch, `0x3104`
 results, and `0x1494` aftermath, `--choice 2 --event 0` runs the
 three-legged loop, and `--choice 2 --event 1` runs ball rolling
 from `TAIIKU.EXN`; those four finish, pay the dump's placing rewards,
-and can read and update a save with `--load` and `--save`. TwinBee instructions, practice-match day text, and
+and can read and update a save with `--load` and `--save`. The hub
+starts that sports-day menu on 95-06-03, 96-06-01, and 97-06-07.
+Practice-match catalogue identity is `RENSYU.EXN`. TwinBee instructions, practice-match day text, and
 TACO menu labels follow the same path. The dump stays unchanged.
 The other minigame loops are not Confirmed, so this phase is not
 Done. CPU fall frames use a host RNG seed in place of BIOS `rand`,

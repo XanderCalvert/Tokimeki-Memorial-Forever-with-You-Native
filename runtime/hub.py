@@ -2,7 +2,8 @@
 
 Starts from the dump new-game calendar and stats, applies dump command
 rows, and resolves hub prompts through the dictionary layer. Japanese
-from the dump is the fallback.
+from the dump is the fallback. Day type 4 in `CALROM.NBN` starts sports
+day on 95-06-03, 96-06-01, and 97-06-07.
 """
 from __future__ import annotations
 
@@ -78,6 +79,7 @@ def new_game(
 ) -> dict:
     dictionary = dictionary or {}
     tables = stats_mod.load_tables(image)
+    day_types = calendar_mod.load_day_types(image)
     date = calendar_mod.start_date()
     values = stats_mod.start_stats()
     girls = [{**girl, "field_1c6": 0} for girl in taiiku.new_game_girls()]
@@ -94,6 +96,7 @@ def new_game(
     }
     return {
         "date": date,
+        "day_types": day_types,
         "stats": values,
         "shown": stats_mod.displayed(values),
         "tables": tables,
@@ -133,6 +136,8 @@ def run_command(
     command: str,
     rng,
 ) -> dict:
+    if calendar_mod.is_sports_day(state["day_types"], state["date"]):
+        raise HubError("sports day starts on this calendar day")
     index = parse_command(command)
     shown = stats_mod.displayed(state["stats"])
     fail_flag = stats_mod.success_roll(index, shown, rng)
@@ -165,6 +170,7 @@ def public_state(state: dict) -> dict:
         "weekday": date["weekday"],
         "weekday_key": calendar_mod.weekday_key(date["weekday"]),
         "holiday": state["holiday"],
+        "sports_day": calendar_mod.is_sports_day(state["day_types"], date),
         "elapsed": date["elapsed"],
         "stats": {
             name: shown[index] for index, name in enumerate(stats_mod.STAT_NAMES)

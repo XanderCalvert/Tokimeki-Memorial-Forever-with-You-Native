@@ -155,6 +155,8 @@ that CD load. Helper duration is not Confirmed.
 - The three-legged swap to girl 1 and the extra mode after ball rolling
   with girl 6 (flag `0x800E66E9`) are not on PC
 - Partner voices and the ball-rolling start voice are not played
-- Which calendar day starts sports day is not decoded
+- Hub start uses the `CALROM.NBN` sports-day dates in
+  [CALENDAR.md](CALENDAR.md). Return from the overlay to the next hub
+  day is Highly likely
 - Host RNG stands in for BIOS `rand`, so exact stumble and lean frames
   are Possible

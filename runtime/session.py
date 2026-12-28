@@ -17,6 +17,7 @@ if str(RUNTIME) not in sys.path:
     sys.path.insert(0, str(RUNTIME))
 
 import boot
+import calendar as calendar_mod
 import check_disc
 import disc
 import event
@@ -207,6 +208,8 @@ def apply_hub_commands(session: dict, commands: list[str]) -> dict:
                 command,
                 session["rng"],
             )
+            if hub_mod.public_state(session["game"])["sports_day"]:
+                break
         session["graphics"] = gfx.hub_graphics(session["assets"], session["game"])
         session["hub"] = hub_mod.public_state(session["game"])
     after = dump_hashes(dump_path)
@@ -251,6 +254,8 @@ def load_minigame(
     partner: int = 0,
     load_slot: int | None = None,
     save_dir: Path = save_mod.DEFAULT_SAVE_DIR,
+    girls: list[dict] | None = None,
+    condition: int | None = None,
 ) -> dict:
     """Open a minigame on new-game values, or on a saved slot's stats and girls."""
     dump_path = Path(dump_path)
@@ -263,8 +268,10 @@ def load_minigame(
         sports = taiiku_mod.NEW_GAME_SPORTS
         if saved:
             sports = stats_mod.displayed(saved["stats"])[stats_mod.STAT_NAMES.index("sports")]
-    girls = saved["girls"] if saved else taiiku_mod.new_game_girls()
-    condition = saved["condition"] if saved else 0
+    if girls is None:
+        girls = saved["girls"] if saved else taiiku_mod.new_game_girls()
+    if condition is None:
+        condition = saved["condition"] if saved else 0
     with disc.DiscImage.open(dump_path) as image:
         played = minigame_mod.load_minigame(
             image,
@@ -298,6 +305,55 @@ def load_minigame(
         "save_dir": Path(save_dir),
         "dump_unchanged": True,
     }
+
+
+def start_hub_sports_day(
+    session: dict,
+    choice: int | None = None,
+    event: int | None = None,
+    partner: int = 0,
+    mash_every: int = 8,
+    run_race: bool = False,
+) -> dict:
+    """Open sports day from the hub date, using that hub's sports, condition, and girls."""
+    if not session["hub"]["sports_day"]:
+        raise HostError("sports day starts on its calendar day")
+    game = session["game"]
+    sports = stats_mod.displayed(game["stats"])[stats_mod.STAT_NAMES.index("sports")]
+    played = load_minigame(
+        Path(session["dump"]),
+        Path(session["dict"]),
+        "sports-day",
+        choice,
+        mash_every=mash_every,
+        sports=sports,
+        run_race=run_race,
+        event=event,
+        partner=partner,
+        girls=game["girls"],
+        condition=game["condition"],
+    )
+    played["from_hub"] = True
+    played["hub_date"] = session["hub"]["date"]
+    return played
+
+
+def finish_hub_sports_day(session: dict, girls: list[dict] | None = None) -> dict:
+    """Keep sports-day girl results and move the hub to the next day."""
+    if girls is not None:
+        session["game"]["girls"] = girls
+    dump_path = Path(session["dump"])
+    before = dump_hashes(dump_path)
+    with disc.DiscImage.open(dump_path) as image:
+        session["game"]["date"] = calendar_mod.advance(session["game"]["date"])
+        hub_mod.refresh_prompt(session["game"], image, session["dictionary"])
+        session["graphics"] = gfx.hub_graphics(session["assets"], session["game"])
+        session["hub"] = hub_mod.public_state(session["game"])
+    after = dump_hashes(dump_path)
+    if before != after:
+        raise HostError("dump changed while loading")
+    session["dump_unchanged"] = True
+    return session
 
 
 def save_minigame(session: dict, slot: int) -> Path:

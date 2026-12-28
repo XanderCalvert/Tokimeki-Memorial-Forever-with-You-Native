@@ -74,6 +74,9 @@ class Rev4MinigameTests(unittest.TestCase):
         )
         taco = next(game for game in games if game["id"] == "taco")
         self.assertEqual(taco["overlay_map"], "confirmed")
+        practice = next(game for game in games if game["id"] == "practice-match")
+        self.assertEqual(practice["overlay"], "/CDROM/EXEDIR/RENSYU.EXN")
+        self.assertEqual(practice["overlay_map"], "confirmed")
 
     @unittest.skipUnless(REV4_CUE.exists(), "local Rev 4 dump is not present")
     def test_sports_day_menu_keeps_choice_separator(self) -> None:
@@ -113,6 +116,8 @@ class Rev4MinigameTests(unittest.TestCase):
             soccer = minigame.load_practice_match(image, dictionary, "soccer")
             twinbee = minigame.load_twinbee(image, dictionary)
             taco = minigame.load_taco(image, dictionary)
+        self.assertEqual(baseball["overlay"], "/CDROM/EXEDIR/RENSYU.EXN")
+        self.assertEqual(baseball["overlay_map"], "confirmed")
         self.assertEqual(baseball["lines"][0]["id"], "fcf096537d9fd4d9")
         self.assertIn("baseball", baseball["lines"][0]["text"].lower())
         self.assertEqual(soccer["lines"][0]["id"], "c0ddfdb2768845d5")

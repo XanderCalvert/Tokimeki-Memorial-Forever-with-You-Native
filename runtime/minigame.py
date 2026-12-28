@@ -6,8 +6,8 @@ match text lives in `SHIAI/SIAI_TX.BIN`; TwinBee instructions live in
 `BUNKA/TWINBEE.BIN`; `TACO.EXN` holds GAME START, SCORES, and GAME OVER.
 Spoon-relay, scavenger, three-legged, and ball-roll physics come from
 `TAIIKU.EXN`. Scavenger results write dump girl fields, then the
-aftermath leaves the event. Other race, match, shooter, and stall
-loops are not Confirmed yet.
+aftermath leaves the event. Practice matches load `RENSYU.EXN`. Other
+race, match, shooter, and stall loops are not Confirmed yet.
 """
 from __future__ import annotations
 
@@ -89,8 +89,8 @@ CATALOGUE = (
     },
     {
         "id": "practice-match",
-        "overlay": None,
-        "overlay_map": "not_confirmed",
+        "overlay": "/CDROM/EXEDIR/RENSYU.EXN",
+        "overlay_map": "confirmed",
         "text": PRACTICE_PATH,
         "files": (
             PRACTICE_PATH,
@@ -395,9 +395,10 @@ def load_practice_match(
         "club": club,
         "lines": [day, opponent, start],
         "rules": "not_confirmed",
-        "overlay_map": "not_confirmed",
+        "overlay": "/CDROM/EXEDIR/RENSYU.EXN",
+        "overlay_map": "confirmed",
         "text": PRACTICE_PATH,
-        "note": "practice-match text loads from the dump; the match loop is not Confirmed",
+        "note": "practice-match text loads from the dump; RENSYU.EXN is the match overlay; the match loop is not Confirmed",
     }
 
 

@@ -20,8 +20,10 @@ from session import (
     PROOF_UNIT_ID,
     HostError,
     apply_hub_commands,
+    finish_hub_sports_day,
     load_hub_slot,
     save_hub,
+    start_hub_sports_day,
     load_audio,
     load_boot,
     load_hub,
@@ -231,6 +233,7 @@ def format_hub(session: dict) -> str:
             f"hub_date: {hub['date']}",
             f"hub_weekday: {hub['weekday_key']}",
             f"hub_holiday: {'yes' if hub['holiday'] else 'no'}",
+            f"hub_sports_day: {'yes' if hub['sports_day'] else 'no'}",
             f"hub_elapsed: {hub['elapsed']}",
             f"hub_screen: {hub['screen']['text']}",
             f"hub_screen_language: {hub['screen']['language']}",
@@ -442,6 +445,9 @@ def show_minigame_window(session: dict) -> None:
             Path(session["dict"]),
             name,
             run_race=False,
+            sports=session.get("sports"),
+            girls=session.get("girls"),
+            condition=session.get("condition"),
         )
         session["minigame"] = loaded["minigame"]
         render(session["minigame"])
@@ -453,6 +459,9 @@ def show_minigame_window(session: dict) -> None:
             "sports-day",
             choice,
             run_race=False,
+            sports=session.get("sports"),
+            girls=session.get("girls"),
+            condition=session.get("condition"),
         )
         session["minigame"] = loaded["minigame"]
         if choice == 0:
@@ -471,6 +480,9 @@ def show_minigame_window(session: dict) -> None:
             2,
             event=event,
             run_race=False,
+            sports=session.get("sports"),
+            girls=session.get("girls"),
+            condition=session.get("condition"),
         )
         session["minigame"] = loaded["minigame"]
         if event == 0:
@@ -1301,9 +1313,20 @@ def show_hub_window(session: dict) -> None:
             extra = f"  last {hub['last_command']}"
         status.configure(text=shown + extra)
 
+    def open_sports_day() -> None:
+        if not session["hub"]["sports_day"]:
+            return
+        root.withdraw()
+        played = start_hub_sports_day(session)
+        show_minigame_window(played)
+        finish_hub_sports_day(session, played.get("girls"))
+        root.deiconify()
+        render()
+
     def choose(command: str) -> None:
         apply_hub_commands(session, [command])
         render()
+        open_sports_day()
 
     def save_game() -> None:
         labels = session["hub"]["save_labels"]
@@ -1358,6 +1381,8 @@ def show_hub_window(session: dict) -> None:
     ).pack(anchor=tk.W, pady=(8, 0))
     ttk.Button(frame, text="Close", command=root.destroy).pack(anchor=tk.E, pady=(8, 0))
     render()
+    if session["hub"]["sports_day"]:
+        root.after(0, open_sports_day)
     root.mainloop()
 
 
@@ -2007,6 +2032,18 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.hub:
         print(format_hub(session), flush=True)
+        if session["hub"]["sports_day"] and args.headless:
+            played = start_hub_sports_day(
+                session,
+                args.choice,
+                args.event,
+                args.partner,
+                args.mash,
+                run_race=args.choice is not None,
+            )
+            print(format_minigame(played), flush=True)
+            finish_hub_sports_day(session, played.get("girls"))
+            print(f"hub_date_after_sports_day: {session['hub']['date']}", flush=True)
         if not args.headless:
             show_hub_window(session)
     elif args.minigame is not None:
