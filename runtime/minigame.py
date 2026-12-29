@@ -30,6 +30,7 @@ import festival
 import serifu
 import strings
 import rensyu
+import twinbee
 import taiiku
 import tama
 
@@ -109,11 +110,11 @@ CATALOGUE = (
     },
     {
         "id": "twinbee",
-        "overlay": "/CDROM/EXEDIR/BUNKASAI.EXN",
-        "overlay_map": "highly_likely",
+        "overlay": twinbee.OVERLAY_PATH,
+        "overlay_map": "confirmed",
         "text": TWINBEE_PATH,
-        "files": (TWINBEE_PATH,),
-        "rules": "not_confirmed",
+        "files": (TWINBEE_PATH, twinbee.OVERLAY_PATH),
+        "rules": "twinbee_time_attack",
     },
     {
         "id": "fortune",
@@ -168,6 +169,11 @@ FESTIVAL_GAMES = {
         dance.play,
         "folk dance picks three eligible girls from TAIIKU.EXN and plays F_DANCE.BIN; "
         "it ends at once with fewer than three eligible girls",
+    ),
+    "twinbee": (
+        twinbee.play,
+        "TwinBee time attack runs the four TT.EXN stages and bosses; "
+        "the result is the number of bosses beaten",
     ),
 }
 
@@ -538,6 +544,7 @@ def load_minigame(
     stats: list[int] | None = None,
     profile: dict | None = None,
     club_index: int = 0,
+    driver=None,
 ) -> dict:
     games = catalogue(image)
     if not name or name == "catalogue":
@@ -545,7 +552,9 @@ def load_minigame(
             "id": "catalogue",
             "games": games,
             "rules": "not_confirmed",
-            "note": "Rev 4 minigame files are on the dump; spoon relay, scavenger, three-legged, ball rolling, the five club practice matches, and folk dance can finish",
+            "note": "Rev 4 minigame files are on the dump; spoon relay, scavenger, three-legged, ball rolling, the five club practice matches, and "
+            + ", ".join(FESTIVAL_GAMES)
+            + " can finish",
         }
     known = {item["id"] for item in games}
     if name not in known:
@@ -588,9 +597,8 @@ def load_minigame(
             club_index=club_index,
             mash_every=mash_every,
         )
+        ctx.driver = driver
         played = load_festival(name, ctx)
-    elif name == "twinbee":
-        played = load_twinbee(image, dictionary)
     elif name == "taco":
         played = load_taco(image, dictionary)
     elif name == "fortune":

@@ -259,6 +259,7 @@ def load_minigame(
     seed: int | None = None,
     eligible: list[int] | None = None,
     names: dict | None = None,
+    driver=None,
 ) -> dict:
     """Open a minigame on new-game values, or on a saved slot's stats and girls."""
     dump_path = Path(dump_path)
@@ -306,9 +307,10 @@ def load_minigame(
             stats=shown,
             profile=profile,
             club_index=saved["club_index"] if saved else 0,
+            driver=driver,
         )
     festival = played.get("festival")
-    if saved and festival:
+    if saved and festival and festival["finished"]:
         keep_festival(saved, festival)
     match = played.get("match")
     if saved and match:

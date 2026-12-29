@@ -485,6 +485,7 @@ def show_minigame_window(session: dict) -> None:
             condition=session.get("condition"),
             seed=session.get("seed"),
             names=session.get("names"),
+            driver=play_festival_window,
         )
         session["minigame"] = loaded["minigame"]
         render(session["minigame"])
@@ -998,6 +999,98 @@ def play_tama_window(session: dict) -> None:
                 width=8,
                 command=lambda girl=girl: begin(girl),
             ).grid(row=girl // 6, column=girl % 6, padx=2, pady=2)
+    root.mainloop()
+
+
+FESTIVAL_KEYS = {
+    "Left": 0x8000,
+    "Right": 0x2000,
+    "Up": 0x1000,
+    "Down": 0x4000,
+    "z": 0x80,
+    "x": 0x40,
+    "c": 0x20,
+    "v": 0x10,
+    "space": 0x20,
+}
+
+
+def play_festival_window(ctx, game) -> None:
+    """Drive one frame-stepped festival minigame from the keyboard."""
+    import tkinter as tk
+    from tkinter import ttk
+
+    scale = 2
+    root = tk.Tk()
+    root.title(f"Tokimeki Memorial: Forever with You — {game.title}")
+    root.geometry("+40+40")
+    frame = ttk.Frame(root, padding=12)
+    frame.pack(fill=tk.BOTH, expand=True)
+    status = ttk.Label(frame, text=game.status(), justify=tk.LEFT, wraplength=game.width * scale)
+    status.pack(anchor=tk.W)
+    canvas = tk.Canvas(
+        frame, width=game.width * scale, height=game.height * scale, bg="#101828", highlightthickness=0
+    )
+    canvas.pack(pady=8)
+    ttk.Label(frame, text=game.controls, wraplength=game.width * scale).pack(anchor=tk.W)
+    held: set[str] = set()
+    state = {"after": None, "tap": 0, "started": False}
+    intro = "\n".join(line["text"] for line in ctx.lines)
+    if intro:
+        canvas.create_text(
+            game.width, game.height, text=intro + "\n\nPress Enter to start.",
+            fill="white", width=game.width * scale - 40, justify=tk.LEFT,
+        )
+
+    def press(event) -> None:
+        key = event.keysym if event.keysym in FESTIVAL_KEYS else event.keysym.lower()
+        if event.keysym == "Return" and not state["started"]:
+            begin()
+        elif key in FESTIVAL_KEYS:
+            if key not in held:
+                state["tap"] |= FESTIVAL_KEYS[key]
+            held.add(key)
+
+    def release(event) -> None:
+        key = event.keysym if event.keysym in FESTIVAL_KEYS else event.keysym.lower()
+        held.discard(key)
+
+    root.bind("<KeyPress>", press)
+    root.bind("<KeyRelease>", release)
+
+    def step() -> None:
+        mask = state["tap"]
+        state["tap"] = 0
+        for key in held:
+            mask |= FESTIVAL_KEYS[key]
+        game.tick(mask)
+        canvas.delete("all")
+        for x, y, size, colour in game.sprites():
+            canvas.create_oval(
+                (x - size) * scale, (y - size) * scale, (x + size) * scale, (y + size) * scale,
+                fill=colour, outline="",
+            )
+        status.configure(text=game.status())
+        if game.finished:
+            canvas.create_text(game.width, game.height, text="Finished", fill="white", font=("TkDefaultFont", 20))
+            state["after"] = None
+            return
+        state["after"] = root.after(16, step)
+
+    def begin() -> None:
+        state["started"] = True
+        root.focus_force()
+        step()
+
+    def close() -> None:
+        if state["after"] is not None:
+            root.after_cancel(state["after"])
+        root.destroy()
+
+    ttk.Button(frame, text="Close", command=close, takefocus=False).pack(anchor=tk.E, pady=(8, 0))
+    root.protocol("WM_DELETE_WINDOW", close)
+    if not intro:
+        begin()
     root.mainloop()
 
 
@@ -2037,6 +2130,7 @@ def main(argv: list[str] | None = None) -> int:
                 }
                 if args.surname or args.blood or args.birthday or args.shiori_blood
                 else None,
+                driver=None if args.headless else play_festival_window,
             )
             session["save_slot"] = args.save
             if args.save is not None and args.headless:

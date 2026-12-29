@@ -26,6 +26,7 @@ import session
 import stats
 import taiiku
 import tama
+import twinbee
 
 REV4_CUE = (
     ROOT
@@ -163,7 +164,8 @@ class Rev4MinigameTests(unittest.TestCase):
         self.assertEqual(code, 0)
         output = buffer.getvalue()
         self.assertIn("minigame: twinbee", output)
-        self.assertIn("minigame_rules: not_confirmed", output)
+        self.assertIn("minigame_rules: twinbee_time_attack", output)
+        self.assertIn("minigame_finished: yes", output)
         scavenger = io.StringIO()
         with redirect_stdout(scavenger):
             code = host.main(
@@ -612,6 +614,33 @@ class Rev4MinigameTests(unittest.TestCase):
             code = host.main(["--dump", str(REV4_CUE), "--minigame", "folk-dance", "--girls", "0,1,2", "--headless"])
         self.assertEqual(code, 0)
         self.assertIn("minigame_skipped: no", output.getvalue())
+
+    @unittest.skipUnless(REV4_CUE.exists(), "local Rev 4 dump is not present")
+    def test_twinbee_runs_four_bosses(self) -> None:
+        with disc.DiscImage.open(REV4_CUE) as image:
+            ctx = self.festival_context(image)
+            game = twinbee.TwinBee(ctx)
+            self.assertEqual(game.hit[0], (0, -1, 3, 4))
+            self.assertEqual(game.bell_kinds[5], 1)
+            for _ in range(40):
+                game.tick(0)
+            self.assertEqual(game.ship, "safe")
+            game.tick(festival.PAD_SQUARE)
+            game.tick(0)
+            game.tick(festival.PAD_SQUARE)
+            game.tick(0)
+            game.tick(festival.PAD_SQUARE)
+            self.assertEqual(len(game.shots), 2)
+            game.kill_ship = lambda: None
+            while not game.finished and game.frame < 60000:
+                game.tick(game.autopilot())
+            self.assertTrue(game.cleared)
+            self.assertEqual(game.result()["summary"]["bosses"], 4)
+            idle = twinbee.TwinBee(self.festival_context(image))
+            while not idle.finished and idle.frame < 60000:
+                idle.tick(0)
+            self.assertTrue(idle.finished)
+            self.assertEqual(idle.stage, 0)
 
 
 if __name__ == "__main__":

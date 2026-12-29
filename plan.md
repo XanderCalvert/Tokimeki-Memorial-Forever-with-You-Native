@@ -394,7 +394,7 @@ Practice matches load `RENSYU.EXN`. Sports day starts from
 - [x] Identify the practice-match overlay from the dump
 - [x] Transpose the five club practice-match loops
 - [x] Transpose the folk-dance loop
-- [ ] Transpose the TwinBee loop
+- [x] Transpose the TwinBee loop
 - [ ] Transpose the fortune loop
 - [ ] Transpose the goldfish loop
 - [ ] Transpose the shooting-gallery loop
@@ -417,8 +417,9 @@ starts that sports-day menu on 95-06-03, 96-06-01, and 97-06-07.
 `--minigame practice-match --club` runs each of the five club matches
 from `RENSYU.EXN`, finishes, and pays the dump rewards.
 `--minigame folk-dance --girls 0,1,2` runs the `TAIIKU.EXN` folk dance
-through its three partners and pays their reward. TwinBee
-instructions and TACO menu labels follow the same path. The dump stays
+through its three partners and pays their reward. `--minigame twinbee`
+runs the `TT.EXN` time attack until the four bosses fall or the lives
+run out. TACO menu labels follow the same path. The dump stays
 unchanged. The other minigame loops are not Confirmed, so this phase is
 not Done. CPU fall frames use a host RNG seed in place of BIOS `rand`,
 so exact CPU stumble timing is Possible rather than Confirmed.

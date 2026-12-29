@@ -252,6 +252,7 @@ class Context:
         self.lines: list[dict] = []
         self.stat_deltas: dict[str, int] = {}
         self.speaker = 0
+        self.driver = None
 
     def rand(self) -> int:
         return self.rng.randrange(0x8000)
@@ -363,3 +364,22 @@ class Context:
             "girls": self.girls,
             "stat_deltas": self.stat_deltas,
         }
+
+
+FRAME_LIMIT = 60 * 60 * 20
+
+
+def run(ctx: Context, game) -> dict:
+    """Play a frame-stepped minigame through the host driver or its autopilot."""
+    if ctx.driver is not None:
+        ctx.driver(ctx, game)
+    else:
+        frames = 0
+        while not game.finished:
+            game.tick(game.autopilot())
+            frames += 1
+            if frames > FRAME_LIMIT:
+                raise FestivalError(f"{game.title} did not finish")
+    result = game.result()
+    result["finished"] = bool(game.finished)
+    return result

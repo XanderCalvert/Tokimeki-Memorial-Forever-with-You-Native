@@ -12,7 +12,7 @@ dictionary, with Japanese fallback.
 | `sports-day` | Confirmed `TAIIKU.EXN` | `TAIIKU/TAI_TX.BIN`, spoon/kari/ninin/tama banks | All four events finish and pay their rewards |
 | `folk-dance` | Confirmed `TAIIKU.EXN` | `TAIIKU/F_DANCE.BIN` | Three partners dance and gain friendship |
 | `practice-match` | Confirmed `RENSYU.EXN` | `SHIAI/SIAI_TX.BIN` and club banks | Five club matches finish and pay their rewards |
-| `twinbee` | Highly likely `BUNKASAI.EXN` | `BUNKA/TWINBEE.BIN` | Instructions only |
+| `twinbee` | Confirmed `TT.EXN` | `BUNKA/TWINBEE.BIN` | Four stages and bosses, timed |
 | `fortune` | Highly likely `BUNKASAI.EXN` | `BUNKA/URANAI.BIN` | Not Confirmed |
 | `goldfish` | Highly likely `EN_NICHI.EXN` | `EN_GAME/KINGYO.BIN` | Not Confirmed |
 | `shooting` | Highly likely `EN_NICHI.EXN` | `EN_GAME/SHATEKI.BIN` | Not Confirmed |
@@ -90,6 +90,11 @@ English entries can insert the same names with `{P}` and `{G}`.
 `--girls 0,1,2` sets which girls are eligible for a minigame run, and
 `--seed` sets the host RNG.
 
+Frame-stepped minigames open a keyboard window: arrows move, and Z, X,
+C, and V stand for Square, Cross, Circle, and Triangle. `--headless`
+runs each game's autopilot instead. The autopilot is a host stand-in for
+a player.
+
 ## Folk dance
 
 `runtime/dance.py`. Confirmed on the local Rev 4 dump: the loop at
@@ -107,9 +112,35 @@ replaces her line and group 3. All three girls gain `0x1C2` +1.
 A new game has only girl 0 eligible among girls 0-10, so pass `--girls`
 to run the dance on its own.
 
+## TwinBee
+
+`runtime/twinbee.py`. Confirmed on the local Rev 4 dump:
+`BUNKASAI.EXN` `0x8015106C` plays the `TWINBEE.BIN` instructions and
+starts `TT.EXN`. The scene table at `0x801564B0` runs play at
+`0x80136C64`. `0x801369F4` picks each stage's wave script, ground script,
+and boss.
+
+- Scroll speed `0x8013D160` eases toward a target set by the ship's
+  height, from 0.5 to 3 pixels a frame. The boss arrives at scroll 1025.
+- The ship has two spare lives. Square fires one of two shots, and Cross
+  drops one of two missiles that lock onto ground targets ahead.
+- Waves spawn eight enemy patterns. Ground turrets fire once when their
+  animation ends. A destroyed turret leaves a screen-clearing bomb when
+  the clock's hundredths read 00, or a three-way shot at 33.
+- Bells cycle through `0x80155B10` as they are shot: twin shot, speed,
+  options, and a speed drop.
+- The four bosses have 96, 96, 128, and 224 health. A shot takes 2, a
+  twin shot 4, and an option shot 1. Their parts, shields, and attack
+  patterns follow the overlay.
+- The result at `0x800E7C1E` is the number of bosses beaten.
+
+The PC run skips the title, config, and ranking screens. Trio enemies
+aim from their spawn point, where the original reads a stale slot
+position. Highly likely: one host frame matches one original frame.
+
 ## Gaps
 
-Every catalogue entry other than sports day, folk dance, and the five
+Every catalogue entry other than sports day, folk dance, TwinBee, and the five
 club practice matches still needs a dump-backed start and finish. A practice-match
 win nibble above 10 indexes past the 11 copied thresholds; that stack
 read is not Confirmed. The hub does not yet start the match from the
