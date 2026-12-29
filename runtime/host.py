@@ -1035,6 +1035,7 @@ def play_festival_window(ctx, game) -> None:
     ttk.Label(frame, text=game.controls, wraplength=game.width * scale).pack(anchor=tk.W)
     held: set[str] = set()
     state = {"after": None, "tap": 0, "started": False}
+    shown = len(ctx.lines)
     intro = "\n".join(line["text"] for line in ctx.lines)
     if intro:
         canvas.create_text(
@@ -1072,7 +1073,11 @@ def play_festival_window(ctx, game) -> None:
             )
         status.configure(text=game.status())
         if game.finished:
-            canvas.create_text(game.width, game.height, text="Finished", fill="white", font=("TkDefaultFont", 20))
+            after = "\n".join(line["text"] for line in ctx.lines[shown:])
+            canvas.create_text(
+                game.width, game.height, text="Finished\n\n" + after if after else "Finished",
+                fill="white", font=("TkDefaultFont", 14 if after else 20), width=game.width * scale - 40,
+            )
             state["after"] = None
             return
         state["after"] = root.after(16, step)

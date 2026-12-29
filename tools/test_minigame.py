@@ -25,6 +25,7 @@ import minigame
 import rensyu
 import serifu
 import session
+import shooting
 import stats
 import taiiku
 import tama
@@ -686,6 +687,31 @@ class Rev4MinigameTests(unittest.TestCase):
             played = goldfish.play(self.festival_context(image))
             self.assertTrue(played["finished"])
             self.assertGreater(played["summary"]["goldfish"], 0)
+
+    @unittest.skipUnless(REV4_CUE.exists(), "local Rev 4 dump is not present")
+    def test_shooting_gallery_grades_five_shots(self) -> None:
+        self.assertEqual(shooting.grade([16] * 5, 2), 3)
+        self.assertEqual(shooting.grade([23] * 5, 3), 3)
+        self.assertEqual(shooting.grade([0, 1, 2, 3, 4], 0), 1)
+        self.assertEqual(shooting.grade([255] * 5, 0), 4)
+        with disc.DiscImage.open(REV4_CUE) as image:
+            for girl in range(11):
+                bank = shooting.date_bank(image, girl)
+                start = 4 if girl in shooting.SHORT_DATE else 6
+                self.assertEqual(bank.entries(start)[0][0], 0)
+                self.assertEqual(bank.entries(start + 5)[0][0], 1)
+            ctx = self.festival_context(image)
+            game = shooting.Shooting(ctx)
+            game.tick(festival.PAD_CIRCLE)
+            self.assertEqual(game.left, 4)
+            while game.shots[4].state == 1:
+                game.tick(0)
+            self.assertNotEqual(game.shots[4].hit, shooting.MISS)
+            ctx = self.festival_context(image, partner=2)
+            played = shooting.play(ctx)
+            self.assertTrue(played["finished"])
+            self.assertEqual(played["lines"][0]["group"], 4)
+            self.assertIn(played["lines"][-1]["group"], (6, 8, 9))
 
 
 if __name__ == "__main__":

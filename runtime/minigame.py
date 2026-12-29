@@ -30,6 +30,7 @@ import festival
 import fortune
 import goldfish
 import serifu
+import shooting
 import strings
 import rensyu
 import twinbee
@@ -135,11 +136,11 @@ CATALOGUE = (
     },
     {
         "id": "shooting",
-        "overlay": "/CDROM/EXEDIR/EN_NICHI.EXN",
-        "overlay_map": "highly_likely",
-        "text": None,
-        "files": ("/CDROM/EN_GAME/SHATEKI.BIN",),
-        "rules": "not_confirmed",
+        "overlay": shooting.OVERLAY_PATH,
+        "overlay_map": "confirmed",
+        "text": "/CDROM/SERIFU/DATE_FU.BIN",
+        "files": ("/CDROM/EN_GAME/SHATEKI.BIN", "/CDROM/EXEDIR/DATE.EXN"),
+        "rules": "shooting_gallery",
     },
     {
         "id": "rpg-battle",
@@ -185,6 +186,11 @@ FESTIVAL_GAMES = {
         goldfish.play,
         "goldfish scooping runs the EN_NICHI.EXN pond until the scoop tears; "
         "the result is the number of fish caught",
+    ),
+    "shooting": (
+        shooting.play,
+        "shooting gallery fires five shots at the EN_NICHI.EXN prizes; "
+        "--partner picks the girl who reacts to the result",
     ),
 }
 

@@ -15,7 +15,7 @@ dictionary, with Japanese fallback.
 | `twinbee` | Confirmed `TT.EXN` | `BUNKA/TWINBEE.BIN` | Four stages and bosses, timed |
 | `fortune` | Confirmed `BUNKASAI.EXN` | `BUNKA/URANAI.BIN` | Blood-type compatibility with one girl |
 | `goldfish` | Confirmed `EN_NICHI.EXN` | `EN_GAME/KINGYO.BIN` | Scoop fish until the scoop tears |
-| `shooting` | Highly likely `EN_NICHI.EXN` | `EN_GAME/SHATEKI.BIN` | Not Confirmed |
+| `shooting` | Confirmed `EN_NICHI.EXN` | `EN_GAME/SHATEKI.BIN`, `SERIFU/DATE_*.BIN` | Five shots at moving prizes |
 | `rpg-battle` | Highly likely `RPG_BAT.EXN` | battle banks | Not Confirmed |
 | `taco` | Confirmed `TACO.EXN` | overlay labels, `TACO/*.TMD` | Menu labels only |
 
@@ -174,9 +174,32 @@ year 95, and `0x8013232C` loads `KINGYO.BIN`.
 The PC run skips the voiced intro and the hidden cheat. The host RNG
 stands in for BIOS `rand`.
 
+## Shooting gallery
+
+`runtime/shooting.py`. Confirmed on the local Rev 4 dump:
+`EN_NICHI.EXN` `0x80136C90` runs outside year 95 and loads
+`SHATEKI.BIN`. `DATE.EXN` `0x8013A0C0` starts it in year 96.
+
+- The cursor moves 3 pixels a frame, the default speed from
+  `0x8006B9D0`. Circle fires one of five shots.
+- A power bar cycles every 29 frames and sets the shot's speed from 1 to
+  7. The shot lands where the cursor was when it was fired.
+- `0x80138334` tests twelve prizes from the front lane back. The right
+  edge of the upper bounds is compared with the last shot's position.
+- `0x80139014` moves three lanes. A quarter of the prizes are drawn from
+  the eligible girls.
+- `0x80137BA4` grades the five shots. Five of the partner's own prize,
+  or five of prize 16 for girl 2, give result 3. Any other five hits give
+  result 1, and a miss gives result 4. Rev 4 never stores results 0 or 2.
+- `DATE.EXN` `0x8013A62C` adds 1 to `0x1C2` for result 1 and 5 to
+  `0x1BE` for result 3, then plays the partner's reaction.
+
+`--partner` picks the girl. Possible: girl 11 joins the prize pool when
+she is eligible, and the mascot flags for prizes 31 and 32 are left off.
+
 ## Gaps
 
-Every catalogue entry other than sports day, folk dance, TwinBee, fortune, goldfish, and the five
+Every catalogue entry other than sports day, folk dance, TwinBee, fortune, goldfish, shooting, and the five
 club practice matches still needs a dump-backed start and finish. A practice-match
 win nibble above 10 indexes past the 11 copied thresholds; that stack
 read is not Confirmed. The hub does not yet start the match from the
