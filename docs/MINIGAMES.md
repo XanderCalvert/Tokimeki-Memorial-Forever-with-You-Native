@@ -14,7 +14,7 @@ dictionary, with Japanese fallback.
 | `practice-match` | Confirmed `RENSYU.EXN` | `SHIAI/SIAI_TX.BIN` and club banks | Five club matches finish and pay their rewards |
 | `twinbee` | Confirmed `TT.EXN` | `BUNKA/TWINBEE.BIN` | Four stages and bosses, timed |
 | `fortune` | Confirmed `BUNKASAI.EXN` | `BUNKA/URANAI.BIN` | Blood-type compatibility with one girl |
-| `goldfish` | Highly likely `EN_NICHI.EXN` | `EN_GAME/KINGYO.BIN` | Not Confirmed |
+| `goldfish` | Confirmed `EN_NICHI.EXN` | `EN_GAME/KINGYO.BIN` | Scoop fish until the scoop tears |
 | `shooting` | Highly likely `EN_NICHI.EXN` | `EN_GAME/SHATEKI.BIN` | Not Confirmed |
 | `rpg-battle` | Highly likely `RPG_BAT.EXN` | battle banks | Not Confirmed |
 | `taco` | Confirmed `TACO.EXN` | overlay labels, `TACO/*.TMD` | Menu labels only |
@@ -155,9 +155,28 @@ their clubs from Shiori's birthday.
 `--choice` picks the girl and `--event` brings a companion. The host RNG
 stands in for BIOS `rand` when a girl's club is rolled.
 
+## Goldfish
+
+`runtime/goldfish.py`. Confirmed on the local Rev 4 dump:
+`EN_NICHI.EXN` `0x80132000` runs the goldfish loop at `0x801320C0` in
+year 95, and `0x8013232C` loads `KINGYO.BIN`.
+
+- The d-pad moves the scoop 2 pixels a frame, or 3 with Cross held.
+- Holding Circle dips the scoop for 2 wear, plus 16 or 32 for each fish
+  under it. A dipped scoop wears by 1 every 25 frames.
+- Letting go lifts every fish within 16 pixels. A fish close to the
+  centre adds 16 wear, or 80 for the rare fish.
+- Ten slots swim and turn at random. Shy fish flee a dipped scoop.
+- At 80 wear the scoop tears and drops the fish it was lifting. The
+  result at `0x80136420` shows both counts. With no catch the overlay
+  plays a voice and shows one fish.
+
+The PC run skips the voiced intro and the hidden cheat. The host RNG
+stands in for BIOS `rand`.
+
 ## Gaps
 
-Every catalogue entry other than sports day, folk dance, TwinBee, fortune, and the five
+Every catalogue entry other than sports day, folk dance, TwinBee, fortune, goldfish, and the five
 club practice matches still needs a dump-backed start and finish. A practice-match
 win nibble above 10 indexes past the 11 copied thresholds; that stack
 read is not Confirmed. The hub does not yet start the match from the

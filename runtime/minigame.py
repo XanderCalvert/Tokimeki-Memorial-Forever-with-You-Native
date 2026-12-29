@@ -28,6 +28,7 @@ import dance
 import disc
 import festival
 import fortune
+import goldfish
 import serifu
 import strings
 import rensyu
@@ -126,11 +127,11 @@ CATALOGUE = (
     },
     {
         "id": "goldfish",
-        "overlay": "/CDROM/EXEDIR/EN_NICHI.EXN",
-        "overlay_map": "highly_likely",
+        "overlay": goldfish.OVERLAY_PATH,
+        "overlay_map": "confirmed",
         "text": None,
         "files": ("/CDROM/EN_GAME/KINGYO.BIN", "/CDROM/EN_GAME/KINGYO.NBN"),
-        "rules": "not_confirmed",
+        "rules": "goldfish_scooping",
     },
     {
         "id": "shooting",
@@ -179,6 +180,11 @@ FESTIVAL_GAMES = {
         fortune.play,
         "fortune pairs the player with a girl and reads the BUNKASAI.EXN blood table; "
         "--choice picks the girl and --event brings a companion",
+    ),
+    "goldfish": (
+        goldfish.play,
+        "goldfish scooping runs the EN_NICHI.EXN pond until the scoop tears; "
+        "the result is the number of fish caught",
     ),
 }
 

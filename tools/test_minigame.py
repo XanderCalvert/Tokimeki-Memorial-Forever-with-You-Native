@@ -19,6 +19,7 @@ import dance
 import disc
 import festival
 import fortune
+import goldfish
 import host
 import minigame
 import rensyu
@@ -663,6 +664,28 @@ class Rev4MinigameTests(unittest.TestCase):
             self.assertEqual(played["lines"][0]["group"], 1)
             self.assertEqual(played["summary"]["compatibility"], "special")
             self.assertEqual(played["lines"][-1]["group"], 6)
+
+    @unittest.skipUnless(REV4_CUE.exists(), "local Rev 4 dump is not present")
+    def test_goldfish_scoops_until_torn(self) -> None:
+        with disc.DiscImage.open(REV4_CUE) as image:
+            game = goldfish.Goldfish(self.festival_context(image))
+            for fish in game.fish:
+                fish.kind = 0
+            fish = game.fish[0]
+            fish.kind, fish.shy, fish.pace = 1, 0, 0
+            fish.x = fish.y = 0
+            fish.timer = 100
+            for _ in range(4):
+                game.tick(festival.PAD_CIRCLE)
+            self.assertEqual(game.wear, 34)
+            for _ in range(4):
+                fish.x = fish.y = 0
+                game.tick(0)
+            self.assertEqual(game.caught, 1)
+            self.assertEqual(game.wear, 50)
+            played = goldfish.play(self.festival_context(image))
+            self.assertTrue(played["finished"])
+            self.assertGreater(played["summary"]["goldfish"], 0)
 
 
 if __name__ == "__main__":
