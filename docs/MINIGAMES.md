@@ -10,7 +10,7 @@ dictionary, with Japanese fallback.
 | ID | Overlay map | Text / files | Rules on PC |
 |---|---|---|---|
 | `sports-day` | Confirmed `TAIIKU.EXN` | `TAIIKU/TAI_TX.BIN`, spoon/kari/ninin/tama banks | All four events finish and pay their rewards |
-| `folk-dance` | Highly likely `TAIIKU.EXN` | `TAIIKU/F_DANCE.BIN` | Not Confirmed |
+| `folk-dance` | Confirmed `TAIIKU.EXN` | `TAIIKU/F_DANCE.BIN` | Three partners dance and gain friendship |
 | `practice-match` | Confirmed `RENSYU.EXN` | `SHIAI/SIAI_TX.BIN` and club banks | Five club matches finish and pay their rewards |
 | `twinbee` | Highly likely `BUNKASAI.EXN` | `BUNKA/TWINBEE.BIN` | Instructions only |
 | `fortune` | Highly likely `BUNKASAI.EXN` | `BUNKA/URANAI.BIN` | Not Confirmed |
@@ -76,10 +76,41 @@ stress `0x800E626E`. If the partner byte is not `0xFF`, that girl field
 relationship fields are kept in the save. A loaded save keeps the guts,
 stress, and girl writes.
 
+## Shared festival helpers
+
+`runtime/festival.py` reads dialogue banks and girl relations. Confirmed
+on the local Rev 4 dump: a bank has a group table of line-pointer arrays
+and a kind table of byte arrays, and kind 255 ends a group. `0x800859C0`
+plays one group and moves on to the next. `0x80051A98` grades a girl
+from friendship (`0x80052CB8`, field `0x1C2` scaled by `0x800B4070`) and
+affection (`0x80052678`, field `0x1BE` scaled by `0x800B3FD0` plus stat
+modifiers). `0x80084718` fills the names that `P` and `G` insert.
+English entries can insert the same names with `{P}` and `{G}`.
+
+`--girls 0,1,2` sets which girls are eligible for a minigame run, and
+`--seed` sets the host RNG.
+
+## Folk dance
+
+`runtime/dance.py`. Confirmed on the local Rev 4 dump: the loop at
+`TAIIKU.EXN` `0x80132000` walks 43 substates from `0x80148C10` and loads
+`F_DANCE.BIN` (LBA `0xB6DC`) at `0x801E8000`. It gathers eligible girls
+0-10 and ends at once when fewer than three are eligible. Girl 0 and two
+other eligible girls are shuffled into the order at `0x801491C0`.
+
+Substates 7-9 play groups 0, 1, and 2 in turn. Each girl then speaks
+group `girl * 3 + 5` for relation 0-1, `+ 6` for 2-3, or `+ 7` for 4.
+Groups 1 and 2 lead into the second and third girls. When the third
+girl's field `0x1C6` is 76 or more, or her relation is 4, group 4
+replaces her line and group 3. All three girls gain `0x1C2` +1.
+
+A new game has only girl 0 eligible among girls 0-10, so pass `--girls`
+to run the dance on its own.
+
 ## Gaps
 
-Every catalogue entry other than sports day and the five club practice
-matches still needs a dump-backed start and finish. A practice-match
+Every catalogue entry other than sports day, folk dance, and the five
+club practice matches still needs a dump-backed start and finish. A practice-match
 win nibble above 10 indexes past the 11 copied thresholds; that stack
 read is not Confirmed. The hub does not yet start the match from the
 third-Sunday date gate. Club records are not yet kept in a save.

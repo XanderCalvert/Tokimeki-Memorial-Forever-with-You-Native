@@ -15,7 +15,9 @@ if str(RUNTIME) not in sys.path:
 if str(TOOLS) not in sys.path:
     sys.path.insert(0, str(TOOLS))
 
+import dance
 import disc
+import festival
 import host
 import minigame
 import rensyu
@@ -71,7 +73,7 @@ class Rev4MinigameTests(unittest.TestCase):
             all(
                 game["rules"] == "not_confirmed"
                 for game in games
-                if game["id"] not in {"sports-day", "practice-match"}
+                if game["id"] not in {"sports-day", "practice-match", *minigame.FESTIVAL_GAMES}
             )
         )
         practice_rules = next(game for game in games if game["id"] == "practice-match")
@@ -575,6 +577,41 @@ class Rev4MinigameTests(unittest.TestCase):
         self.assertEqual(values[stats.STAT_NAMES.index("guts")], 15)
         self.assertEqual(values[stats.STAT_NAMES.index("stress")], 10)
         self.assertEqual(stats.displayed(kept["game"]["stats"])[stats.STAT_NAMES.index("guts")], 5)
+
+    def festival_context(self, image, eligible=range(11), **options) -> festival.Context:
+        girls = [{**girl, "eligible": index in eligible} for index, girl in enumerate(taiiku.new_game_girls())]
+        return festival.Context(image, {}, girls=girls, **options)
+
+    @unittest.skipUnless(REV4_CUE.exists(), "local Rev 4 dump is not present")
+    def test_folk_dance_picks_three_girls_and_finishes(self) -> None:
+        with disc.DiscImage.open(REV4_CUE) as image:
+            skipped = dance.play(festival.Context(image, {}))
+            self.assertTrue(skipped["summary"]["skipped"])
+            self.assertEqual(skipped["lines"], [])
+            ctx = self.festival_context(image, (0, 2, 5))
+            self.assertEqual(ctx.relation(0), 3)
+            ctx.girls[0]["field_1c2"] = 0
+            self.assertEqual(ctx.relation(0), 4)
+            ctx.girls[0]["field_1c2"] = 50
+            played = dance.play(ctx)
+            order = [int(part) for part in played["summary"]["girls"].split(",")]
+            self.assertEqual(sorted(order), [0, 2, 5])
+            groups = [line["group"] for line in played["lines"]]
+            self.assertEqual(groups[:3], [0, 1, 2])
+            self.assertEqual(groups[3], order[0] * 3 + 6)
+            self.assertEqual(groups[-1], 3)
+            self.assertEqual([ctx.girls[girl]["field_1c2"] for girl in order], [51, 51, 51])
+            self.assertNotIn("G", played["lines"][2]["text"])
+            again = self.festival_context(image, (0, 2, 5))
+            again.girls[order[2]]["field_1c6"] = 76
+            spoiled = dance.play(again)
+            self.assertTrue(spoiled["summary"]["spoiled"])
+            self.assertEqual(spoiled["lines"][-1]["group"], 4)
+        output = io.StringIO()
+        with redirect_stdout(output):
+            code = host.main(["--dump", str(REV4_CUE), "--minigame", "folk-dance", "--girls", "0,1,2", "--headless"])
+        self.assertEqual(code, 0)
+        self.assertIn("minigame_skipped: no", output.getvalue())
 
 
 if __name__ == "__main__":

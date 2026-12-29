@@ -271,6 +271,12 @@ def format_hub(session: dict) -> str:
     return "\n".join(lines)
 
 
+def summary_value(value: object) -> str:
+    if isinstance(value, bool):
+        return "yes" if value else "no"
+    return str(value)
+
+
 def format_minigame(session: dict) -> str:
     played = session["minigame"]
     lines = [
@@ -357,6 +363,13 @@ def format_minigame(session: dict) -> str:
         lines.append(f"minigame_guts: {match['guts']}")
         lines.append(f"minigame_stress: {match['stress']}")
         lines.append(f"minigame_girl_1be: {match['girl_1be']}")
+    festival = played.get("festival")
+    if festival:
+        lines.append(f"minigame_finished: {'yes' if festival['finished'] else 'no'}")
+        for key, value in festival["summary"].items():
+            lines.append(f"minigame_{key}: {summary_value(value)}")
+        for stat, delta in festival["stat_deltas"].items():
+            lines.append(f"minigame_stat_{stat}: {delta:+d}")
     for line in played.get("lines") or []:
         lines.append(
             f"minigame_line: {line['id']} language={line['language']} {line['text']}"
@@ -390,7 +403,7 @@ def show_minigame_window(session: dict) -> None:
     buttons.pack(fill=tk.X, pady=(8, 0))
     note = ttk.Label(
         frame,
-        text="Dump minigame text. Sports-day loops run from TAIIKU.EXN. Club practice matches run from RENSYU.EXN.",
+        text="Dump minigame text. Sports day and folk dance run from TAIIKU.EXN. Club practice matches run from RENSYU.EXN.",
     )
     note.pack(anchor=tk.W, pady=(8, 0))
     ttk.Button(frame, text="Close", command=root.destroy).pack(anchor=tk.E, pady=(8, 0))
@@ -452,6 +465,11 @@ def show_minigame_window(session: dict) -> None:
                     f"{match['club']} practice match {result}. "
                     f"Tier {match['tier']}. Guts {match['guts']}, stress {match['stress']}."
                 )
+            festival = played.get("festival")
+            if festival:
+                chunks.append(
+                    ", ".join(f"{key} {summary_value(value)}" for key, value in festival["summary"].items())
+                )
             if played.get("note"):
                 chunks.append(played["note"])
         body.configure(text="\n".join(chunks))
@@ -465,6 +483,8 @@ def show_minigame_window(session: dict) -> None:
             sports=session.get("sports"),
             girls=session.get("girls"),
             condition=session.get("condition"),
+            seed=session.get("seed"),
+            names=session.get("names"),
         )
         session["minigame"] = loaded["minigame"]
         render(session["minigame"])
@@ -1837,6 +1857,10 @@ def main(argv: list[str] | None = None) -> int:
         help="Headless ball-rolling partner, girl 0 to 10, default 0",
     )
     parser.add_argument(
+        "--girls",
+        help="With --minigame, the eligible girls as a comma list such as 0,1,2",
+    )
+    parser.add_argument(
         "--hub",
         action="store_true",
         help="Run the daily hub from dump calendar, stats, and commands",
@@ -1997,6 +2021,22 @@ def main(argv: list[str] | None = None) -> int:
                 args.partner,
                 args.load,
                 Path(args.save_dir),
+                seed=args.seed,
+                eligible=None
+                if args.girls is None
+                else [int(part) for part in args.girls.split(",") if part.strip()],
+                names={
+                    "surname": args.surname,
+                    "given_name": args.given_name,
+                    "nickname": args.nickname,
+                    "birthday": args.birthday and player.parse_birthday(args.birthday),
+                    "blood": args.blood,
+                    "shiori_birthday": args.shiori_birthday
+                    and player.parse_birthday(args.shiori_birthday),
+                    "shiori_blood": args.shiori_blood,
+                }
+                if args.surname or args.blood or args.birthday or args.shiori_blood
+                else None,
             )
             session["save_slot"] = args.save
             if args.save is not None and args.headless:
@@ -2089,6 +2129,8 @@ def main(argv: list[str] | None = None) -> int:
             ):
                 play_tama_window(session)
             else:
+                if session["minigame"].get("festival"):
+                    keep_result(session)
                 show_minigame_window(session)
     elif args.boot:
         print(format_boot(session), flush=True)

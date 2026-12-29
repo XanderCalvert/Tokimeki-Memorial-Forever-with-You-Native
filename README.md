@@ -45,7 +45,8 @@ runs the five club matches from `RENSYU.EXN`.
 `--choice 1` runs the scavenger intro, borrow walk, return stretch, results, and aftermath, `--choice 2 --event 0`
 runs the three-legged loop, and `--choice 2 --event 1` runs ball
 rolling. `--minigame practice-match --club baseball` finishes a club
-match and pays the dump rewards. Add `--load N` to use a save's stats
+match and pays the dump rewards. `--minigame folk-dance --girls 0,1,2`
+runs the folk dance. Add `--load N` to use a save's stats
 and girls, and `--save N` to keep the result. Longer English wraps and
 pages in a PC text box. Unknown dumps are refused. The dump stays
 unchanged. Other minigame loops are not Confirmed yet. See [plan.md](plan.md)

@@ -256,6 +256,9 @@ def load_minigame(
     save_dir: Path = save_mod.DEFAULT_SAVE_DIR,
     girls: list[dict] | None = None,
     condition: int | None = None,
+    seed: int | None = None,
+    eligible: list[int] | None = None,
+    names: dict | None = None,
 ) -> dict:
     """Open a minigame on new-game values, or on a saved slot's stats and girls."""
     dump_path = Path(dump_path)
@@ -270,12 +273,20 @@ def load_minigame(
             sports = stats_mod.displayed(saved["stats"])[stats_mod.STAT_NAMES.index("sports")]
     if girls is None:
         girls = saved["girls"] if saved else taiiku_mod.new_game_girls()
+    if eligible is not None:
+        if any(girl < 0 or girl >= len(girls) for girl in eligible):
+            raise HostError("--girls takes girl numbers from 0 to 15")
+        girls = [{**girl, "eligible": index in eligible} for index, girl in enumerate(girls)]
     if condition is None:
         condition = saved["condition"] if saved else 0
     shown = stats_mod.displayed(saved["stats"]) if saved else list(stats_mod.START_STATS)
     guts = shown[stats_mod.STAT_NAMES.index("guts")]
     stress = shown[stats_mod.STAT_NAMES.index("stress")]
+    seed = 1 if seed is None else seed
     with disc.DiscImage.open(dump_path) as image:
+        profile = saved["profile"] if saved else None
+        if names and not saved and name in minigame_mod.FESTIVAL_GAMES:
+            profile = player.make_profile(player.load_tables(image), stats_mod.new_rng(seed), **names)
         played = minigame_mod.load_minigame(
             image,
             dictionary,
@@ -291,7 +302,14 @@ def load_minigame(
             partner=partner,
             guts=guts,
             stress=stress,
+            seed=seed,
+            stats=shown,
+            profile=profile,
+            club_index=saved["club_index"] if saved else 0,
         )
+    festival = played.get("festival")
+    if saved and festival:
+        keep_festival(saved, festival)
     match = played.get("match")
     if saved and match:
         saved["stats"][stats_mod.STAT_NAMES.index("guts")] += match["guts_delta"] << stats_mod.FIXED_SHIFT
@@ -312,11 +330,23 @@ def load_minigame(
         "condition": condition,
         "girls": girls,
         "partner": partner,
+        "seed": seed,
+        "names": names,
         "saved": saved,
         "loaded_slot": load_slot,
         "save_dir": Path(save_dir),
         "dump_unchanged": True,
     }
+
+
+def keep_festival(saved: dict, festival: dict) -> None:
+    """Carry a finished festival minigame's girl and stat changes into a save."""
+    saved["girls"] = [dict(girl) for girl in festival["girls"]]
+    for stat, delta in festival["stat_deltas"].items():
+        index = stats_mod.STAT_NAMES.index(stat)
+        saved["stats"][index] = stats_mod.clamp_stat(
+            saved["stats"][index] + (delta << stats_mod.FIXED_SHIFT)
+        )
 
 
 def start_hub_sports_day(

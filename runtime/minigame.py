@@ -8,8 +8,8 @@ Spoon-relay, scavenger, three-legged, and ball-roll physics come from
 `TAIIKU.EXN`. Scavenger results write dump girl fields, then the
 aftermath leaves the event. Practice matches load `RENSYU.EXN` and
 resolve each club from the club record, threshold table, and result
-writes in that overlay. Other race, shooter, and stall loops are not
-Confirmed yet.
+writes in that overlay. Folk dance runs from `TAIIKU.EXN`. Other
+shooter and stall loops are not Confirmed yet.
 """
 from __future__ import annotations
 
@@ -24,7 +24,9 @@ if str(TOOLS) not in sys.path:
 if str(RUNTIME) not in sys.path:
     sys.path.insert(0, str(RUNTIME))
 
+import dance
 import disc
+import festival
 import serifu
 import strings
 import rensyu
@@ -85,10 +87,10 @@ CATALOGUE = (
     {
         "id": "folk-dance",
         "overlay": "/CDROM/EXEDIR/TAIIKU.EXN",
-        "overlay_map": "highly_likely",
+        "overlay_map": "confirmed",
         "text": DANCE_PATH,
         "files": (DANCE_PATH,),
-        "rules": "not_confirmed",
+        "rules": "folk_dance",
     },
     {
         "id": "practice-match",
@@ -159,6 +161,15 @@ CATALOGUE = (
         "rules": "not_confirmed",
     },
 )
+
+
+FESTIVAL_GAMES = {
+    "folk-dance": (
+        dance.play,
+        "folk dance picks three eligible girls from TAIIKU.EXN and plays F_DANCE.BIN; "
+        "it ends at once with fewer than three eligible girls",
+    ),
+}
 
 
 class MinigameError(Exception):
@@ -488,6 +499,26 @@ def load_files_only(name: str) -> dict:
     }
 
 
+def load_festival(name: str, ctx: festival.Context) -> dict:
+    entry = next(item for item in CATALOGUE if item["id"] == name)
+    run, note = FESTIVAL_GAMES[name]
+    try:
+        result = run(ctx)
+    except festival.FestivalError as exc:
+        raise MinigameError(str(exc)) from exc
+    return {
+        "id": name,
+        "lines": result["lines"],
+        "rules": entry["rules"],
+        "overlay": entry["overlay"],
+        "overlay_map": entry["overlay_map"],
+        "text": entry["text"],
+        "note": note,
+        "festival": result,
+        "girls": result["girls"],
+    }
+
+
 def load_minigame(
     image: disc.DiscImage,
     dictionary: dict[str, dict],
@@ -504,6 +535,9 @@ def load_minigame(
     guts: int = rensyu.GUTS_START,
     stress: int = rensyu.STRESS_START,
     seed: int = 1,
+    stats: list[int] | None = None,
+    profile: dict | None = None,
+    club_index: int = 0,
 ) -> dict:
     games = catalogue(image)
     if not name or name == "catalogue":
@@ -511,7 +545,7 @@ def load_minigame(
             "id": "catalogue",
             "games": games,
             "rules": "not_confirmed",
-            "note": "Rev 4 minigame files are on the dump; spoon relay, scavenger, three-legged, ball rolling, and the five club practice matches can finish",
+            "note": "Rev 4 minigame files are on the dump; spoon relay, scavenger, three-legged, ball rolling, the five club practice matches, and folk dance can finish",
         }
     known = {item["id"] for item in games}
     if name not in known:
@@ -541,12 +575,24 @@ def load_minigame(
             seed=seed,
             run_match=True,
         )
+    elif name in FESTIVAL_GAMES:
+        ctx = festival.Context(
+            image,
+            dictionary,
+            girls=girls,
+            stats=stats,
+            profile=profile,
+            seed=seed,
+            choice=choice,
+            partner=partner,
+            club_index=club_index,
+            mash_every=mash_every,
+        )
+        played = load_festival(name, ctx)
     elif name == "twinbee":
         played = load_twinbee(image, dictionary)
     elif name == "taco":
         played = load_taco(image, dictionary)
-    elif name == "folk-dance":
-        played = load_intro(image, dictionary, name, DANCE_PATH, DANCE_SOURCE)
     elif name == "fortune":
         played = load_intro(image, dictionary, name, FORTUNE_PATH, FORTUNE_SOURCE)
     else:
