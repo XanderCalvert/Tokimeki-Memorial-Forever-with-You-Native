@@ -91,6 +91,23 @@ class CalendarTests(unittest.TestCase):
         self.assertTrue(calendar_mod.is_holiday(6))
         self.assertFalse(calendar_mod.is_holiday(4))
 
+    @unittest.skipUnless(REV4_CUE.exists(), "local Rev 4 dump is not present")
+    def test_calendar_file_marks_the_three_sports_days(self) -> None:
+        with disc.DiscImage.open(REV4_CUE) as image:
+            table = calendar_mod.load_day_types(image)
+        found = []
+        date = calendar_mod.start_date()
+        for _ in range(1100):
+            if calendar_mod.is_sports_day(table, date):
+                found.append((calendar_mod.format_date(date), date["weekday"]))
+            date = calendar_mod.advance(date)
+            if date["year"] == 98 and date["month"] == 3:
+                break
+        self.assertEqual(
+            found,
+            [("95-06-03", 5), ("96-06-01", 5), ("97-06-07", 5)],
+        )
+
 
 class StatMathTests(unittest.TestCase):
     def test_start_stats_match_dump_halfwords(self) -> None:
@@ -212,6 +229,40 @@ class Rev4HubTests(unittest.TestCase):
         self.assertIn("hub_command: humanities", output)
         self.assertIn("hub_prompt_language: en", output)
         self.assertIn("dump_unchanged: yes", output)
+
+    @unittest.skipUnless(REV4_CUE.exists(), "local Rev 4 dump is not present")
+    def test_hub_starts_sports_day_on_the_calendar_day(self) -> None:
+        loaded = session.load_hub(REV4_CUE, seed=1)
+        session.apply_hub_commands(loaded, ["rest"] * 60)
+        self.assertEqual(loaded["hub"]["date"], "95-06-03")
+        self.assertEqual(loaded["hub"]["weekday_key"], "earth")
+        self.assertTrue(loaded["hub"]["sports_day"])
+        with self.assertRaises(hub.HubError):
+            session.apply_hub_commands(loaded, ["rest"])
+        played = session.start_hub_sports_day(loaded)
+        self.assertEqual(played["minigame"]["id"], "sports-day")
+        self.assertEqual(played["minigame"]["overlay"], "/CDROM/EXEDIR/TAIIKU.EXN")
+        self.assertEqual(played["sports"], loaded["hub"]["stats"]["sports"])
+        self.assertEqual(played["hub_date"], "95-06-03")
+        buffer = io.StringIO()
+        with redirect_stdout(buffer):
+            code = host.main(
+                [
+                    "--dump",
+                    str(REV4_CUE),
+                    "--hub",
+                    *(["--command", "rest"] * 60),
+                    "--seed",
+                    "1",
+                    "--headless",
+                ]
+            )
+        self.assertEqual(code, 0)
+        output = buffer.getvalue()
+        self.assertIn("hub_date: 95-06-03", output)
+        self.assertIn("hub_sports_day: yes", output)
+        self.assertIn("minigame: sports-day", output)
+        self.assertIn("hub_date_after_sports_day: 95-06-04", output)
 
     @unittest.skipUnless(REV4_CUE.exists(), "local Rev 4 dump is not present")
     def test_unknown_command_is_refused(self) -> None:

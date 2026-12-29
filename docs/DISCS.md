@@ -1,8 +1,10 @@
 # Known dumps
 
+Index: [README.md](README.md). Reader: [DISC.md](DISC.md).
+
 Identities below come from public dump records and from the Rev 4 dump
-already used by the sibling research project. Hashes identify a disc. They
-are not a source of game data.
+already used by the sibling research project. Hashes identify a disc.
+They are not a source of game data.
 
 Track 1 is MODE2/2352. Track 2 is CD-DA and is the same audio dump on the
 1995 original pressings listed here. Confirmed on the local Rev 4 dump:

@@ -1,0 +1,167 @@
+{
+  "88de5afe22907552": {
+    "id": "88de5afe22907552",
+    "source_sha256": "d53ce2fbf48b9755458ec5836508419ec660a98d4c6d00382bd937514ba55b2c",
+    "english": "Today is the sports festival. Which event shall I enter?"
+  },
+  "55b319f168d3b7a6": {
+    "id": "55b319f168d3b7a6",
+    "source_sha256": "1021252b2bc4dc14bf8ae6b80c3795f450fc2063aced6839fd651a46be5d5a39",
+    "english": "Spoon relay / Scavenger hunt / Enter a different event"
+  },
+  "f64448127806a110": {
+    "id": "f64448127806a110",
+    "source_sha256": "97de9420cec3ff04fc3565eccb942ac1d414a6512b237fcd476367aa5516f0a6",
+    "english": "Three-legged race / Ball rolling / Enter a different event"
+  },
+  "7fb50e9015394278": {
+    "id": "7fb50e9015394278",
+    "source_sha256": "e725142e0e216ebd1165dd0eb9e82896f6163b9f5d393a88dd64556474dfb09f",
+    "english": "This minigame cannot be played with a mouse."
+  },
+  "7c6c841d00b766c9": {
+    "id": "7c6c841d00b766c9",
+    "source_sha256": "057d9d044cbabc749abbb976528ceebff5d7582c6e771acba8325bed2f6d4f9d",
+    "english": "Will you connect a pad?"
+  },
+  "379b528e60f65d19": {
+    "id": "379b528e60f65d19",
+    "source_sha256": "da948ae684d29506e46dba758a8b0aa4dd1ccd708f8e47cb67ec333edf408f77",
+    "english": "Thank you. When you are ready, press any button."
+  },
+  "a9887bffda15d2ab": {
+    "id": "a9887bffda15d2ab",
+    "source_sha256": "b4e36c751191b930cb44f04b40c62c1c5887f84f40d092ef05c2bdce92837017",
+    "english": "Today is the sports festival. Forget being ill. I am entering an event."
+  },
+  "fcf096537d9fd4d9": {
+    "id": "fcf096537d9fd4d9",
+    "source_sha256": "dd03a50c6c448657d24d20a98f713a288d7d2b038f529f620f19b869ddf7fcd6",
+    "english": "Today is the baseball club practice match."
+  },
+  "740690ffb0ddb35e": {
+    "id": "740690ffb0ddb35e",
+    "source_sha256": "623ad84a0772a8efdac7ad81cef0b875441b42e143f2e5fc70fecd09ae5344df",
+    "english": "Today is the soccer club practice match."
+  },
+  "1b147a07d6fe9a56": {
+    "id": "1b147a07d6fe9a56",
+    "source_sha256": "30e7442c1930d18750d40e5e342351da71111a962998e2e6bf2d13ef2baa9ca0",
+    "english": "Today is the tennis club practice match."
+  },
+  "59765be6c967b475": {
+    "id": "59765be6c967b475",
+    "source_sha256": "7aa710f0b10dc20cf938a50a4bea0b367a03083ab9793f35379023a0cb582250",
+    "english": "Today is the swimming club practice match."
+  },
+  "c3326db64cce288a": {
+    "id": "c3326db64cce288a",
+    "source_sha256": "5c4fe821e185a96de4ce678ca9958f6b468800a1ed68c76a2396420cb22ce5c5",
+    "english": "Today is the basketball club practice match."
+  },
+  "46422edad6dd034d": {
+    "id": "46422edad6dd034d",
+    "source_sha256": "9c85a4368459a494586e86e75814d899283152574294d5454c38972eb0879af0",
+    "english": "The opposing school is Daitokyo High."
+  },
+  "200761c9ec991a1d": {
+    "id": "200761c9ec991a1d",
+    "source_sha256": "c656bd19cf0ba8b45ea6af86420103ecbd052b5439d7b54f7f69c8dc247c2452",
+    "english": "Match start"
+  },
+  "3e22d1d3b0e0153f": {
+    "id": "3e22d1d3b0e0153f",
+    "source_sha256": "07b0bf0d326de30811807a915c8e2e0992767226c30b8cf2495fd8a535f77ce1",
+    "english": "Before we start, here is how the game works."
+  },
+  "67a5f1f0f9af8a89": {
+    "id": "67a5f1f0f9af8a89",
+    "source_sha256": "c127effa8c0291958ff92ac02b61c5a5e42cec266503d9e3c987b2b5d92945b2",
+    "english": "TwinBee Time Attack is a race to defeat four bosses."
+  },
+  "9cef58c78761b9ac": {
+    "id": "9cef58c78761b9ac",
+    "source_sha256": "36dcda287d69954087c579e19090c17d4865b91a233a1b75fd50deafe103698e",
+    "english": "The controls are as follows."
+  },
+  "39ac25e443fa92f2": {
+    "id": "39ac25e443fa92f2",
+    "source_sha256": "90cd4879852aadaf6363466b80c5b9cdfc6ae2b043e529e80761698b466de58f",
+    "english": "D-pad: move your ship"
+  },
+  "74bc60363757cf07": {
+    "id": "74bc60363757cf07",
+    "source_sha256": "9e523f1c3284142d8d402a6e8a0624b5837c0deb9afefa436cea44fcad0f1916",
+    "english": "Square: shot"
+  },
+  "d36b7f80be167581": {
+    "id": "d36b7f80be167581",
+    "source_sha256": "b8d3c74dba38e493613eab02775564f6d02c8c858d9b0dcda2aecd505bf0ca7f",
+    "english": "Cross: missile"
+  },
+  "d7012d4d809d4ba1": {
+    "id": "d7012d4d809d4ba1",
+    "source_sha256": "f0ba2972b4f07c4f5b9a338f23039e175fa951aad5986751744089a12ef54150",
+    "english": "The gauge at the lower left shows ground speed."
+  },
+  "a07ce10dc20fcf31": {
+    "id": "a07ce10dc20fcf31",
+    "source_sha256": "518d682679f1c94118d5734c8944eb8f5059e2a96a9a7417602737d629430e79",
+    "english": "The higher the ship flies, the faster the ground speed."
+  },
+  "13f2df27237b4467": {
+    "id": "13f2df27237b4467",
+    "source_sha256": "f2458411a18adaa1041904beca2f4584df06af7cf56bbc1369c0fe7c680fefc0",
+    "english": "Note: this minigame cannot be played with a mouse. Please connect a pad."
+  },
+  "08552b4818d67517": {
+    "id": "08552b4818d67517",
+    "source_sha256": "ed95c53dbe0f11c88c08ebca59ad30c4643af57a37b3c9de7cd9993296e84b2a",
+    "english": "Right, folk dance. I am going to nail this."
+  },
+  "afe3b2d189e274d6": {
+    "id": "afe3b2d189e274d6",
+    "source_sha256": "19d8f9fbe38e28a6aad3bc5ef7db33d19ef07caaeeef713d772ff880fa5d45b8",
+    "english": "Whose fortune shall I read?"
+  },
+  "021358096e597c11": {
+    "id": "021358096e597c11",
+    "source_sha256": "6aad707dc5b9df3ab77dfc0ed2b7af9b1f740edf849e8469702dd08f413a6de8",
+    "english": "GAME START"
+  },
+  "f615f420ffd7a3da": {
+    "id": "f615f420ffd7a3da",
+    "source_sha256": "f2b6ee37bf1b04417d7165cf39a59740f0cc6fafcf5f1a2c19695e07f19896a9",
+    "english": "OPTION"
+  },
+  "56e2e94ddce59b51": {
+    "id": "56e2e94ddce59b51",
+    "source_sha256": "8aca0cbebedf462443d7f3b8939679a848e587a5bfaad20588969be3f628864d",
+    "english": "SCORES"
+  },
+  "6cdb0ed0044698b9": {
+    "id": "6cdb0ed0044698b9",
+    "source_sha256": "8de6e8d6c611c87d126f0026dc98f544ee2d06ada518e038200c1617a9982420",
+    "english": "OPERATIONS"
+  },
+  "f8991e8281a57662": {
+    "id": "f8991e8281a57662",
+    "source_sha256": "b7add62a6d817dedd72d5b9213af3839ac62ef72ea5d9417039f7d6e6f403105",
+    "english": "EXIT"
+  },
+  "4a3789cafa1f0cc8": {
+    "id": "4a3789cafa1f0cc8",
+    "source_sha256": "769817202f01df1eb863a474fc745372185866bec7f53b711084294047bb904e",
+    "english": "MISSION COMPLETE"
+  },
+  "4ceb96b81fe280f0": {
+    "id": "4ceb96b81fe280f0",
+    "source_sha256": "8b64a74f2149577bc9d8e0dcf0c6787dce00133b27539c289db3aa23c79ba89c",
+    "english": "TIME OVER"
+  },
+  "b915383a307cae72": {
+    "id": "b915383a307cae72",
+    "source_sha256": "6f391555cf2297ac2470f187b5c1bb7b3f2d0a96e161ad6f2f67401a748005f3",
+    "english": "GAME OVER"
+  }
+}

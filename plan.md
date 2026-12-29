@@ -37,8 +37,8 @@ images, extracted files, BIOS files, or Japanese script dumps.
 | 8 | Audio and movies | Done |
 | 9 | Calendar, stats, and hub | Done |
 | 10 | Events and conversations | Done |
-| 11 | Minigames | Waiting on Phase 9 |
-| 12 | Saves and name entry | Waiting on Phase 6 |
+| 11 | Minigames | Done |
+| 12 | Saves and name entry | Done |
 | 13 | Endings | Waiting on Phase 10 |
 | 14 | Full Rev 4 playthrough | Waiting on Phases 7 to 13 |
 | 15 | Translator workflow | Can start after Phase 3 |
@@ -218,7 +218,7 @@ PC code reads the dump, maps the executable into a RAM image, and follows
 the original path: title, Game start, name entry, opening narration. The
 `0x50` opcode in the opening inserts the full name. Original MIPS is not
 executed yet. Opening movies play from the dump in Phase 8. The original
-kana grid waits on Phase 12.
+kana grid is replaced by the keyboard in Phase 12.
 
 - [x] Load the Rev 4 executable from the dump
 - [x] Replace PlayStation boot and disc I/O with PC code
@@ -351,30 +351,117 @@ for this encounter is Highly likely.
 
 ## Phase 11 — Minigames
 
-**Status:** Waiting on Phase 9
+**Status:** Done
 
 **Goal:** Run the original minigames with the original rules.
 
-- [ ] Identify minigame entry points from the dump
-- [ ] Transpose each minigame without rewriting its rules
-- [ ] Keep minigame text on the dictionary path
-- [ ] Verify each minigame against original behaviour
+Confirmed on the local Rev 4 dump: overlays load at `0x80132000`.
+`TAIIKU.EXN` reads sports-day text from `TAI_TX` at `0x8018F000`,
+reads the sports stat at `0x800E625E`, and runs the scavenger mash
+loop with pad trigger bit `0x20`. Spoon relay loads `SPOON.BIN` from
+LBA `0xB8B7`, uses the same sports gain table, and steers with held
+pad masks `0x5` and `0xA`. Three-legged race loads `NININ.BIN` from
+LBA `0xB7C7`, uses sports thresholds 180/100/65/30 for step interval
+and vmax, and reads pad trigger masks `0x5` and `0xA`. Ball rolling
+loads `TAMA.BIN` from LBA `0xBA1E`, walks with held d-pad mask
+`0xF000`, and mashes pad trigger `0x20`. The scavenger borrow walk
+uses EXE d-pad steps on `0x8012EBC6`/`0x8012EBCA`, classifies pickup
+slots from player X/Y, and accepts pad trigger `0x20` after 41 frames.
+The scavenger intro at overlay `0x2710` waits on EXE fade
+`0x800862D0` and 91 frames, then mashes until scroll 320. Borrow
+auto-scroll adds `0x18000` until 640. The return stretch at `0x2F00`
+mashes until scroll 1025 and the dump finish check. Results at
+`0x3104` write girl fields `0x1C2` and `0x1BE`, then aftermath
+`0x1494` leaves the scavenger. Sports-day text is in `TAIIKU/TAI_TX.BIN`,
+practice-match text is in `SHIAI/SIAI_TX.BIN`, TwinBee instructions
+are in `BUNKA/TWINBEE.BIN`, and `TACO.EXN` holds GAME START, SCORES,
+and GAME OVER. Sports-day choices use `0x71`. The fortune loop is in
+`BUNKASAI.EXN`. Goldfish scooping and the shooting gallery run from `EN_NICHI.EXN`.
+RPG battles run from `RPG_BAT.EXN`. TACO runs from `TACO.EXN`.
+Practice matches load `RENSYU.EXN`. Sports day starts from
+`CALROM.NBN` day type 4.
+
+- [x] Identify minigame entry points from the dump
+- [x] Keep minigame text on the dictionary path
+- [x] Play the sports-day menus from dump text
+- [x] Transpose the spoon-relay loop
+- [x] Transpose the scavenger intro, borrow walk, and return stretch
+- [x] Transpose the three-legged loop
+- [x] Transpose ball rolling with its partners, rivals, and results
+- [x] Transpose the scavenger `0x3104` results loop and `0x1494` aftermath
+- [x] Transpose the spoon-relay ball: slide, balance, drop, and pick-up
+- [x] Pay sports-day placings and keep them in a save
+- [x] Start sports day from its calendar day in the hub
+- [x] Identify the practice-match overlay from the dump
+- [x] Transpose the five club practice-match loops
+- [x] Transpose the folk-dance loop
+- [x] Transpose the TwinBee loop
+- [x] Transpose the fortune loop
+- [x] Transpose the goldfish loop
+- [x] Transpose the shooting-gallery loop
+- [x] Transpose the RPG battle loop
+- [x] Transpose the TACO loop
+- [x] Verify each finished minigame against dump and runtime behaviour
 
 **Done when:** every original minigame can be started and finished on PC.
 
+**Proof of completion:** `runtime/host.py --minigame` lists dump minigames.
+`--minigame sports-day` opens the sports-festival menu from dump
+text, keeps the `0x71` choices, and uses the dictionary with Japanese
+fallback. `--choice 0` runs the spoon-relay loop, `--choice 1`
+runs the scavenger intro, borrow walk, return stretch, `0x3104`
+results, and `0x1494` aftermath, `--choice 2 --event 0` runs the
+three-legged loop, and `--choice 2 --event 1` runs ball rolling
+from `TAIIKU.EXN`; those four finish, pay the dump's placing rewards,
+and can read and update a save with `--load` and `--save`. The hub
+starts that sports-day menu on 95-06-03, 96-06-01, and 97-06-07.
+`--minigame practice-match --club` runs each of the five club matches
+from `RENSYU.EXN`, finishes, and pays the dump rewards.
+`--minigame folk-dance --girls 0,1,2` runs the `TAIIKU.EXN` folk dance
+through its three partners and pays their reward. `--minigame twinbee`
+runs the `TT.EXN` time attack until the four bosses fall or the lives
+run out. `--minigame fortune` pairs the player with a girl and reports
+the `BUNKASAI.EXN` compatibility. `--minigame goldfish` scoops fish
+from `EN_NICHI.EXN` until the scoop tears. `--minigame shooting` fires
+five shots and plays the partner's `DATE.EXN` reaction. `--minigame
+rpg-battle --choice 1` to `7` fights each `RPG_BAT.EXN` battle to a win
+or a loss. `--minigame taco` runs the three `TACO.EXN` stages and bosses
+and tallies the score. `tools/test_minigame.py` starts and finishes each
+of these against the local dump. The dump stays unchanged. CPU fall frames use a host RNG seed in place of BIOS `rand`,
+so exact CPU stumble timing is Possible rather than Confirmed.
+Fade-timer frame counts assume one host frame per EXE clock tick,
+which is Highly likely. Aftermath helper duration and the
+CD-ready frame are not Confirmed. Remaining minigame gaps are listed in
+[docs/MINIGAMES.md](docs/MINIGAMES.md#gaps).
+
 ## Phase 12 — Saves and name entry
 
-**Status:** Waiting on Phase 6
+**Status:** Done
 
 **Goal:** Let a player enter a name, save, and continue on PC.
 
-- [ ] Keep original name-entry flow
-- [ ] Store PC saves outside the dump
-- [ ] Load a saved game back to the same date and stats
-- [ ] Do not commit saves
-- [ ] Decide whether original memory-card images are imported or left aside
+Confirmed on the local Rev 4 dump: `NAME_ENT.EXN` collects surname,
+given name, nickname, birthday, and blood type, and sets Shiori's
+starting fields from both blood types. The original keeps 15 save slots.
+Details are in `docs/SAVES.md`.
+
+Decision: original memory-card images are left aside. Their layout is
+recorded for a later importer.
+
+- [x] Keep original name-entry flow
+- [x] Store PC saves outside the dump
+- [x] Load a saved game back to the same date and stats
+- [x] Do not commit saves
+- [x] Decide whether original memory-card images are imported or left aside
 
 **Done when:** a player can name the protagonist, save, quit, and continue.
+
+**Proof of completion:** `runtime/host.py --boot` goes from name entry
+through the opening to the hub, where Save writes one of 15 slots.
+Continue on the title, or `--hub --load`, returns to the same date,
+stats, and names in a new session. The dump stays unchanged. The other
+girls' starting adjustments and one special name are not decoded or
+applied yet.
 
 ## Phase 13 — Endings
 
@@ -395,6 +482,8 @@ for this encounter is Highly likely.
 
 **Goal:** Play Rev 4 from boot to an ending on PC with the original logic.
 
+- [ ] Start every minigame from its original caller and close the gaps in
+  [docs/MINIGAMES.md](docs/MINIGAMES.md#gaps)
 - [ ] Complete a Japanese playthrough from the dump alone
 - [ ] Complete a playthrough with an English dictionary
 - [ ] Confirm missing dictionary units fall back to Japanese
@@ -485,3 +574,6 @@ Confirmed, Highly likely, Possible, or Speculation.
 
 The sibling folder `../Tokimeki Memorial Forever with You` is the Rev 4
 evidence base. Do not copy its extracted files into this repository.
+
+[docs/README.md](docs/README.md) is the map of dump findings and the
+runtime file that transposes each piece.

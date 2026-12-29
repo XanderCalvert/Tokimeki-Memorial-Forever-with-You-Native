@@ -1,5 +1,7 @@
 # Prior work
 
+Index: [README.md](README.md).
+
 Credit these when their findings or code are used. None of them ship with
 this repository.
 

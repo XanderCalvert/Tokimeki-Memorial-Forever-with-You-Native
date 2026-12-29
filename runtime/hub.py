@@ -2,7 +2,8 @@
 
 Starts from the dump new-game calendar and stats, applies dump command
 rows, and resolves hub prompts through the dictionary layer. Japanese
-from the dump is the fallback.
+from the dump is the fallback. Day type 4 in `CALROM.NBN` starts sports
+day on 95-06-03, 96-06-01, and 97-06-07.
 """
 from __future__ import annotations
 
@@ -19,8 +20,11 @@ if str(RUNTIME) not in sys.path:
 
 import calendar as calendar_mod
 import disc
+import player
+import save as save_mod
 import stats as stats_mod
 import strings
+import taiiku
 
 HUB_STRINGS = {
     "weekday_screen": ("PSX.EXE", 0x6F4E0),
@@ -61,31 +65,45 @@ def load_hub_string(
     dictionary: dict[str, dict],
     key: str,
 ) -> dict:
-    path, offset = HUB_STRINGS[key]
+    path, offset = HUB_STRINGS.get(key) or save_mod.SAVE_STRINGS[key]
     raw = strings.read_cstring(image.read_file(path), offset)
     resolved = strings.resolve_string(path, offset, raw, dictionary)
     resolved["key"] = key
     return resolved
 
 
-def new_game(image: disc.DiscImage, dictionary: dict[str, dict] | None = None) -> dict:
+def new_game(
+    image: disc.DiscImage,
+    dictionary: dict[str, dict] | None = None,
+    profile: dict | None = None,
+) -> dict:
     dictionary = dictionary or {}
     tables = stats_mod.load_tables(image)
+    day_types = calendar_mod.load_day_types(image)
     date = calendar_mod.start_date()
     values = stats_mod.start_stats()
+    girls = [{**girl, "field_1c6": 0} for girl in taiiku.new_game_girls()]
+    if profile:
+        name_tables = player.load_tables(image)
+        values = player.start_stats(name_tables, profile)
+        girls[player.SHIORI].update(player.shiori_start(name_tables, profile))
     holiday = calendar_mod.is_holiday(date["weekday"])
     prompt_key = "holiday_prompt" if holiday else "weekday_prompt"
     screen_key = "holiday_screen" if holiday else "weekday_screen"
     texts = {
-        key: load_hub_string(image, dictionary, key) for key in HUB_STRINGS
+        key: load_hub_string(image, dictionary, key)
+        for key in (*HUB_STRINGS, *save_mod.SAVE_STRINGS)
     }
     return {
         "date": date,
+        "day_types": day_types,
         "stats": values,
         "shown": stats_mod.displayed(values),
         "tables": tables,
         "club_index": 0,
         "condition": 0,
+        "profile": profile,
+        "girls": girls,
         "holiday": holiday,
         "prompt": texts[prompt_key],
         "screen": texts[screen_key],
@@ -118,6 +136,8 @@ def run_command(
     command: str,
     rng,
 ) -> dict:
+    if calendar_mod.is_sports_day(state["day_types"], state["date"]):
+        raise HubError("sports day starts on this calendar day")
     index = parse_command(command)
     shown = stats_mod.displayed(state["stats"])
     fail_flag = stats_mod.success_roll(index, shown, rng)
@@ -150,6 +170,7 @@ def public_state(state: dict) -> dict:
         "weekday": date["weekday"],
         "weekday_key": calendar_mod.weekday_key(date["weekday"]),
         "holiday": state["holiday"],
+        "sports_day": calendar_mod.is_sports_day(state["day_types"], date),
         "elapsed": date["elapsed"],
         "stats": {
             name: shown[index] for index, name in enumerate(stats_mod.STAT_NAMES)
@@ -171,6 +192,8 @@ def public_state(state: dict) -> dict:
             )
         },
         "calendar_label": state["texts"]["calendar"],
+        "profile": state["profile"],
+        "save_labels": {key: state["texts"][key] for key in save_mod.SAVE_STRINGS},
         "last_command": state["last_command"],
         "last_fail": state["last_fail"],
         "club_index": state["club_index"],
