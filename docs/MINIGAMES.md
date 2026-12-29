@@ -22,7 +22,8 @@ dictionary, with Japanese fallback.
 `TACO.EXN` holds the ASCII labels GAME START, SCORES, and GAME OVER.
 `F_DANCE.BIN` starts with text, not code.
 
-Sports-day menus use the `0x71` choice separator. Practice-match text
+Sports-day menus use the `0x71` choice separator. `TAIIKU.EXN`
+`0x80132B90` reads the `TAI_TX.BIN` groups at `0x801F0164`. Practice-match text
 names the five club days and opponent schools.
 
 Confirmed on the local Rev 4 dump: scene `0x73` loads
@@ -63,9 +64,16 @@ the threshold for the current win nibble. The tier is:
 | 30 or more | 5 |
 
 A tier of 3 or more wins. The five beat flags are shuffled with BIOS
-`rand`. Club 9 then forces the first flag to 1 on a win and 0 on a
-loss. The overlay does not read the pad; presentation waits use EXE
+`rand`, and a winning tier first swaps the first and last flags so the
+last beat is a win. Club 9 plays a single beat that matches the result.
+The overlay does not read the pad; presentation waits use EXE
 helpers. `--minigame practice-match --club` runs that resolution on PC.
+`--event` sets the club strength, which is 0 on a new game.
+
+`0x80132000` sets the `SIAI_TX.BIN` dialogue groups. Group `slot` names
+the club, `5 + wins` the opponent, and 16 starts the match. Group 17
+announces a win and `18 + wins` a loss. Groups 29 to 36 give the
+player's reaction by strength gap.
 The host RNG stands in for BIOS `rand`, so the beat order is a host
 stand-in.
 
@@ -74,7 +82,8 @@ A win advances the win nibble with wrap at 16 and adds 2 to girl field
 stress `0x800E626E`. If the partner byte is not `0xFF`, that girl field
 `0x1C2` gains 2. The PC match leaves the partner at `0xFF` until girl
 relationship fields are kept in the save. A loaded save keeps the guts,
-stress, and girl writes.
+stress, and girl writes, with stats capped at 999 as in the other
+minigames.
 
 ## Shared festival helpers
 

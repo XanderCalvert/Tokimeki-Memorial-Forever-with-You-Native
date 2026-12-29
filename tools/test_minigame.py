@@ -90,7 +90,7 @@ class Rev4MinigameTests(unittest.TestCase):
         with disc.DiscImage.open(REV4_CUE) as image:
             played = minigame.load_sports_day(image, dictionary)
             raw = image.read_file("/CDROM/TAIIKU/TAI_TX.BIN")
-        menu = raw[0x2E : raw.find(b"\x00", 0x2E)]
+        menu = raw[0x30 : raw.find(b"\x00", 0x30)]
         self.assertIn(0x71, menu)
         self.assertEqual(played["prompt"]["id"], "88de5afe22907552")
         self.assertEqual(played["prompt"]["language"], "en")
@@ -120,23 +120,27 @@ class Rev4MinigameTests(unittest.TestCase):
         with disc.DiscImage.open(REV4_CUE) as image:
             baseball = minigame.load_practice_match(image, dictionary, "baseball")
             soccer = minigame.load_practice_match(image, dictionary, "soccer")
-            twinbee = minigame.load_twinbee(image, dictionary)
-            taco = minigame.load_taco(image, dictionary)
+            ctx = festival.Context(image, dictionary)
+            ctx.say(festival.Bank(image, twinbee.BANK_PATH, twinbee.GROUPS, twinbee.KINDS), 0)
+            shooter = taco.Taco(festival.Context(image, dictionary))
+            labels = [shooter.labels[a] for a in (*taco.MENU, *taco.ENDINGS) if shooter.text(a)]
         self.assertEqual(baseball["overlay"], "/CDROM/EXEDIR/RENSYU.EXN")
         self.assertEqual(baseball["overlay_map"], "confirmed")
         self.assertEqual(baseball["lines"][0]["id"], "fcf096537d9fd4d9")
         self.assertIn("baseball", baseball["lines"][0]["text"].lower())
-        self.assertEqual(soccer["lines"][0]["id"], "c0ddfdb2768845d5")
+        self.assertEqual(soccer["lines"][0]["id"], "740690ffb0ddb35e")
         self.assertEqual(baseball["rules"], "five_club_matches")
         self.assertTrue(baseball["match"]["finished"])
         self.assertFalse(baseball["match"]["won"])
         self.assertEqual(baseball["match"]["tier"], 1)
         self.assertEqual(baseball["match"]["guts"], 15)
         self.assertEqual(baseball["match"]["stress"], 10)
-        self.assertEqual(twinbee["lines"][1]["id"], "67a5f1f0f9af8a89")
-        self.assertIn("four bosses", twinbee["lines"][1]["text"])
-        self.assertEqual(taco["lines"][0]["text"], "GAME START")
-        self.assertEqual(taco["lines"][-1]["text"], "GAME OVER")
+        self.assertEqual([line["group"] for line in soccer["lines"]], [1, 5, 16, 18, 30])
+        self.assertEqual(ctx.lines[1]["id"], "67a5f1f0f9af8a89")
+        self.assertIn("four bosses", ctx.lines[1]["text"])
+        self.assertEqual(labels[0]["text"], "GAME START")
+        self.assertEqual(labels[-1]["text"], "GAME OVER")
+        self.assertTrue(all(line["language"] == "en" for line in labels))
 
     @unittest.skipUnless(REV4_CUE.exists(), "local Rev 4 dump is not present")
     def test_host_headless_minigame_leaves_dump_unchanged(self) -> None:
@@ -550,6 +554,16 @@ class Rev4MinigameTests(unittest.TestCase):
                 self.assertEqual(won["wins_after"], 1)
                 self.assertEqual([girl["field_1be"] for girl in won_girls[:13]], [2] * 13)
                 self.assertEqual(won_girls[13]["field_1be"], 0)
+                self.assertEqual(won["groups"], [slot, 5, 16, 17, 33])
+                if club == 9:
+                    self.assertEqual((lost["beats"], won["beats"]), ([0], [1]))
+                else:
+                    self.assertEqual((won["beats"][4], lost["beats"][4]), (1, 0))
+            capped = rensyu.play_match(overlay, "baseball", guts=995, stress=999)
+            self.assertEqual((capped["guts"], capped["stress_delta"]), (999, 0))
+            strong = minigame.load_minigame(image, {}, "practice-match", event=60)
+            self.assertTrue(strong["match"]["won"])
+            self.assertEqual(strong["lines"][-1]["group"], 36)
         output = io.StringIO()
         with redirect_stdout(output):
             code = host.main(["--dump", str(REV4_CUE), "--minigame", "practice-match", "--club", "swim", "--headless"])
@@ -741,6 +755,15 @@ class Rev4MinigameTests(unittest.TestCase):
             ctx = self.festival_context(image, choice=6, stats=strong)
             ctx.event = 1
             self.assertEqual(rpg_battle.play(ctx)["summary"]["skill"], 1)
+
+    @unittest.skipUnless(REV4_CUE.exists(), "local Rev 4 dump is not present")
+    def test_every_festival_minigame_finishes_through_the_catalogue(self) -> None:
+        girls = [{**girl, "eligible": index < 11} for index, girl in enumerate(taiiku.new_game_girls())]
+        with disc.DiscImage.open(REV4_CUE) as image:
+            for name in minigame.FESTIVAL_GAMES:
+                played = minigame.load_minigame(image, {}, name, girls=girls)
+                self.assertTrue(played["festival"]["finished"], name)
+                self.assertTrue(host.played_out(played), name)
 
     @unittest.skipUnless(REV4_CUE.exists(), "local Rev 4 dump is not present")
     def test_taco_runs_three_bosses_and_ranks(self) -> None:

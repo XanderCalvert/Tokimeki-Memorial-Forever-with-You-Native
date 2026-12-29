@@ -359,6 +359,7 @@ def format_minigame(session: dict) -> str:
         lines.append(f"minigame_bank: {match['bank']}")
         lines.append(f"minigame_tier: {match['tier']}")
         lines.append(f"minigame_won: {'yes' if match['won'] else 'no'}")
+        lines.append(f"minigame_beats: {','.join(str(beat) for beat in match['beats'])}")
         lines.append(f"minigame_finished: {'yes' if match['finished'] else 'no'}")
         lines.append(f"minigame_guts: {match['guts']}")
         lines.append(f"minigame_stress: {match['stress']}")
@@ -461,8 +462,9 @@ def show_minigame_window(session: dict) -> None:
             match = played.get("match")
             if match:
                 result = "won" if match["won"] else "lost"
+                beats = " ".join("O" if beat else "X" for beat in match["beats"])
                 chunks.append(
-                    f"{match['club']} practice match {result}. "
+                    f"{match['club']} practice match {result}. Beats {beats}. "
                     f"Tier {match['tier']}. Guts {match['guts']}, stress {match['stress']}."
                 )
             festival = played.get("festival")
@@ -472,6 +474,8 @@ def show_minigame_window(session: dict) -> None:
                 )
             if played.get("note"):
                 chunks.append(played["note"])
+            if session.get("kept"):
+                chunks.append(session["kept"].strip())
         body.configure(text="\n".join(chunks))
 
     def open_game(name: str) -> None:
@@ -485,9 +489,17 @@ def show_minigame_window(session: dict) -> None:
             condition=session.get("condition"),
             seed=session.get("seed"),
             names=session.get("names"),
+            partner=session.get("partner", 0),
+            load_slot=session.get("loaded_slot"),
+            eligible=session.get("eligible"),
+            save_dir=session.get("save_dir", save_mod.DEFAULT_SAVE_DIR),
             driver=play_festival_window,
         )
         session["minigame"] = loaded["minigame"]
+        if loaded["saved"] is not None:
+            session["saved"] = loaded["saved"]
+            session["girls"] = loaded["girls"]
+        session["kept"] = keep_result(session) if played_out(loaded["minigame"]) else ""
         render(session["minigame"])
 
     def choose_sports(choice: int) -> None:
@@ -544,6 +556,11 @@ def format_rewards(race: dict) -> str:
             f"1C2 +{rewards['partner_1c2']}"
         )
     return line
+
+
+def played_out(played: dict) -> bool:
+    """Whether a minigame finished before the menu window opened."""
+    return bool(played.get("festival") or played.get("match"))
 
 
 def keep_result(session: dict) -> str:
@@ -1960,7 +1977,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--event",
         type=int,
-        help="Sports-day second-menu choice after --choice 2, fortune companion, or RPG club skill",
+        help="Sports-day second-menu choice after --choice 2, fortune companion, RPG club skill, or practice-match club strength",
     )
     parser.add_argument(
         "--minigame",
@@ -2265,8 +2282,8 @@ def main(argv: list[str] | None = None) -> int:
             ):
                 play_tama_window(session)
             else:
-                if session["minigame"].get("festival"):
-                    keep_result(session)
+                if played_out(session["minigame"]):
+                    session["kept"] = keep_result(session)
                 show_minigame_window(session)
     elif args.boot:
         print(format_boot(session), flush=True)

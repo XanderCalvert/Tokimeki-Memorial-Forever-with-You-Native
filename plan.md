@@ -37,7 +37,7 @@ images, extracted files, BIOS files, or Japanese script dumps.
 | 8 | Audio and movies | Done |
 | 9 | Calendar, stats, and hub | Done |
 | 10 | Events and conversations | Done |
-| 11 | Minigames | In progress |
+| 11 | Minigames | Done |
 | 12 | Saves and name entry | Done |
 | 13 | Endings | Waiting on Phase 10 |
 | 14 | Full Rev 4 playthrough | Waiting on Phases 7 to 13 |
@@ -351,7 +351,7 @@ for this encounter is Highly likely.
 
 ## Phase 11 — Minigames
 
-**Status:** In progress
+**Status:** Done
 
 **Goal:** Run the original minigames with the original rules.
 
@@ -401,11 +401,11 @@ Practice matches load `RENSYU.EXN`. Sports day starts from
 - [x] Transpose the shooting-gallery loop
 - [x] Transpose the RPG battle loop
 - [x] Transpose the TACO loop
-- [ ] Verify each finished minigame against dump and runtime behaviour
+- [x] Verify each finished minigame against dump and runtime behaviour
 
 **Done when:** every original minigame can be started and finished on PC.
 
-**Current proof:** `runtime/host.py --minigame` lists dump minigames.
+**Proof of completion:** `runtime/host.py --minigame` lists dump minigames.
 `--minigame sports-day` opens the sports-festival menu from dump
 text, keeps the `0x71` choices, and uses the dictionary with Japanese
 fallback. `--choice 0` runs the spoon-relay loop, `--choice 1`
@@ -426,8 +426,8 @@ from `EN_NICHI.EXN` until the scoop tears. `--minigame shooting` fires
 five shots and plays the partner's `DATE.EXN` reaction. `--minigame
 rpg-battle --choice 1` to `7` fights each `RPG_BAT.EXN` battle to a win
 or a loss. `--minigame taco` runs the three `TACO.EXN` stages and bosses
-and tallies the score. The dump stays unchanged. The phase waits on a
-final check of every minigame. CPU fall frames use a host RNG seed in place of BIOS `rand`,
+and tallies the score. `tools/test_minigame.py` starts and finishes each
+of these against the local dump. The dump stays unchanged. CPU fall frames use a host RNG seed in place of BIOS `rand`,
 so exact CPU stumble timing is Possible rather than Confirmed.
 Fade-timer frame counts assume one host frame per EXE clock tick,
 which is Highly likely. Aftermath helper duration and the

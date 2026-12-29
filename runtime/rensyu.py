@@ -13,6 +13,12 @@ RNG stands in for that call. Win writes girl field `0x1BE` +2 for girls
 0-12 and advances the win nibble. Loss writes guts `0x800E626A` +10 and
 stress `0x800E626E` +10. Partner field `0x1C2` +2 runs when the partner
 byte is not `0xFF`. The overlay never reads the pad itself.
+
+`0x80132000` points the dialogue at `SIAI_TX.BIN` groups `0x801E990C` and
+kinds `0x801E9C40`. Group `slot` names the club, `5 + wins` the opponent,
+and 16 starts the match. `0x801336AC` plays the five beats, or only the
+first for club 9. Group 17 or `18 + wins` reports the result, and groups
+29 to 36 give the player's reaction.
 """
 from __future__ import annotations
 
@@ -30,6 +36,7 @@ if str(RUNTIME) not in sys.path:
     sys.path.insert(0, str(RUNTIME))
 
 import disc
+import stats as stats_mod
 import taiiku
 
 OVERLAY_PATH = "/CDROM/EXEDIR/RENSYU.EXN"
@@ -42,6 +49,9 @@ STRESS_START = 0
 WIN_TIER = 3
 PARTNER_NONE = 0xFF
 GIRL_REWARD_COUNT = 13
+TEXT_PATH = "/CDROM/SHIAI/SIAI_TX.BIN"
+GROUPS, KINDS = 0x801E990C, 0x801E9C40
+OPPONENT_GROUP, START_GROUP, WIN_GROUP, LOSS_GROUP = 5, 16, 17, 18
 
 # Club nibble, slot, bank, LBA, sector count. Confirmed from RENSYU loads
 # and the SIAI_TX day lines.
@@ -98,26 +108,33 @@ def result_tier(diff: int) -> int:
     return 3
 
 
+def reaction_group(diff: int) -> int:
+    """Mode `0x801337F0` picks the player's reaction from the strength gap."""
+    if diff < 0:
+        return 29 + sum(diff >= edge for edge in (-30, -20, -10))
+    return 33 + sum(diff >= edge for edge in (10, 20, 30))
+
+
 def bios_rand(rng: random.Random) -> int:
     """Host stand-in for BIOS rand. PSX rand returns 0..32767."""
     return rng.randrange(0x8000)
 
 
 def beat_sequence(tier: int, club: int, rng: random.Random) -> list[int]:
-    """Mode `0x801333E4` builds five beat flags, then club 9 rewrites the first."""
+    """Mode `0x801333E4` builds five beat flags; club 9 plays only the first."""
     beats = [0, 0, 0, 0, 0]
     for index in range(tier):
         if index < len(beats):
             beats[index] = 1
     swaps = bios_rand(rng) & 0xF
-    if tier < WIN_TIER:
+    if tier >= WIN_TIER:
         beats[0], beats[4] = beats[4], beats[0]
     for _ in range(swaps):
         left = bios_rand(rng) & 0x3
         right = bios_rand(rng) & 0x3
         beats[left], beats[right] = beats[right], beats[left]
     if club == 9:
-        beats[0] = 1 if tier >= WIN_TIER else 0
+        return [1 if tier >= WIN_TIER else 0]
     return beats
 
 
@@ -165,10 +182,10 @@ def play_match(
             girl["field_1be"] += 2
         girl_1be = 2
     else:
-        guts_delta = 10
-        stress_delta = 10
-        guts += 10
-        stress += 10
+        guts_delta = min(10, stats_mod.STAT_MAX - guts)
+        stress_delta = min(10, stats_mod.STAT_MAX - stress)
+        guts += guts_delta
+        stress += stress_delta
     if partner != PARTNER_NONE:
         if not 0 <= partner < len(girls):
             raise RensyuError(f"partner is outside the girl records: {partner}")
@@ -189,6 +206,13 @@ def play_match(
         "tier": tier,
         "won": won,
         "beats": beats,
+        "groups": [
+            slot,
+            OPPONENT_GROUP + wins,
+            START_GROUP,
+            WIN_GROUP if won else LOSS_GROUP + wins,
+            reaction_group(diff),
+        ],
         "guts": guts,
         "stress": stress,
         "guts_delta": guts_delta,

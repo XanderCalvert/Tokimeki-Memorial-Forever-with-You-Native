@@ -314,11 +314,10 @@ def load_minigame(
         keep_festival(saved, festival)
     match = played.get("match")
     if saved and match:
-        saved["stats"][stats_mod.STAT_NAMES.index("guts")] += match["guts_delta"] << stats_mod.FIXED_SHIFT
-        saved["stats"][stats_mod.STAT_NAMES.index("stress")] += (
-            match["stress_delta"] << stats_mod.FIXED_SHIFT
-        )
-        saved["girls"] = match["girls"]
+        keep_festival(saved, {
+            "girls": match["girls"],
+            "stat_deltas": {"guts": match["guts_delta"], "stress": match["stress_delta"]},
+        })
     after = dump_hashes(dump_path)
     if before != after:
         raise HostError("dump changed while loading")
@@ -336,6 +335,7 @@ def load_minigame(
         "names": names,
         "saved": saved,
         "loaded_slot": load_slot,
+        "eligible": eligible,
         "save_dir": Path(save_dir),
         "dump_unchanged": True,
     }

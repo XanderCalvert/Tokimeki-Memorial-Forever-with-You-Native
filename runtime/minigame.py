@@ -42,37 +42,19 @@ import tama
 CHOICE_BREAK = 0x71
 SPORTS_DAY_PATH = "/CDROM/TAIIKU/TAI_TX.BIN"
 SPORTS_DAY_SOURCE = "TAIIKU/TAI_TX.BIN"
-PRACTICE_PATH = "/CDROM/SHIAI/SIAI_TX.BIN"
-PRACTICE_SOURCE = "SHIAI/SIAI_TX.BIN"
+PRACTICE_PATH = rensyu.TEXT_PATH
 TWINBEE_PATH = "/CDROM/BUNKA/TWINBEE.BIN"
-TWINBEE_SOURCE = "BUNKA/TWINBEE.BIN"
 DANCE_PATH = "/CDROM/TAIIKU/F_DANCE.BIN"
-DANCE_SOURCE = "TAIIKU/F_DANCE.BIN"
 FORTUNE_PATH = "/CDROM/BUNKA/URANAI.BIN"
 TACO_PATH = "/CDROM/EXEDIR/TACO.EXN"
-TACO_SOURCE = "EXEDIR/TACO.EXN"
 
 SPORTS_DAY_PROMPT = 0x0000
-SPORTS_DAY_MENU_A = 0x002E
-SPORTS_DAY_MENU_B = 0x0062
-SPORTS_DAY_PAD = 0x008E
-SPORTS_DAY_PAD_ASK = 0x00C2
-SPORTS_DAY_READY = 0x00E2
-SPORTS_DAY_SICK = 0x011E
-
-PRACTICE_CLUBS = (
-    ("baseball", 0x0000),
-    ("soccer", 0x0021),
-    ("tennis", 0x0048),
-    ("swim", 0x0070),
-    ("basketball", 0x0094),
-)
-PRACTICE_OPPONENT = 0x00C0
-PRACTICE_START = 0x022C
-
-TWINBEE_OFFSETS = (0x0000, 0x0030, 0x0080, 0x009C, 0x00B4, 0x00C8, 0x00DC, 0x010C, 0x0150)
-TACO_MENU = (0x2B640, 0x2B64C, 0x2B658, 0x2B664, 0x2B670)
-TACO_END = (0x2B9B0, 0x2B9C4, 0x2B9D0)
+SPORTS_DAY_MENU_A = 0x0030
+SPORTS_DAY_MENU_B = 0x0064
+SPORTS_DAY_PAD = 0x0090
+SPORTS_DAY_PAD_ASK = 0x00C4
+SPORTS_DAY_READY = 0x00E4
+SPORTS_DAY_SICK = 0x0120
 
 CATALOGUE = (
     {
@@ -234,22 +216,8 @@ def catalogue(image: disc.DiscImage) -> list[dict]:
     return found
 
 
-def strip_prefix(raw: bytes) -> bytes:
-    body = raw
-    if body.startswith(b"\x1f\x80"):
-        body = body[2:]
-    marker = body.find(b"\x1e\x80")
-    if 0 <= marker <= 6:
-        body = body[marker + 2 :]
-    if body.startswith(b"\x80") and len(body) > 1 and 0x20 <= body[1] <= 0x7E:
-        body = body[1:]
-    while body and body[0] < 0x20:
-        body = body[1:]
-    return body
-
-
 def decode_display(raw: bytes) -> str:
-    body = strip_prefix(raw)
+    body = raw
     parts: list[str] = []
     current = bytearray()
     index = 0
@@ -305,7 +273,7 @@ def choice_parts(data: bytes, offset: int, resolved: dict) -> list[str]:
     if not resolved["fallback"] and " / " in resolved["text"]:
         return [part.strip() for part in resolved["text"].split(" / ") if part.strip()]
     raw = strings.read_cstring(data, offset)
-    body = strip_prefix(raw)
+    body = raw
     parts: list[str] = []
     current = bytearray()
     index = 0
@@ -326,17 +294,6 @@ def choice_parts(data: bytes, offset: int, resolved: dict) -> list[str]:
     if current:
         parts.append(bytes(current).decode("shift_jis"))
     return parts
-
-
-def load_lines(
-    image: disc.DiscImage,
-    path: str,
-    source: str,
-    offsets: tuple[int, ...],
-    dictionary: dict[str, dict],
-) -> list[dict]:
-    data = image.read_file(path)
-    return [resolve_bank_string(source, data, offset, dictionary) for offset in offsets]
 
 
 def load_sports_day(
@@ -439,20 +396,16 @@ def load_practice_match(
     seed: int = 1,
     run_match: bool = True,
 ) -> dict:
-    clubs = dict(PRACTICE_CLUBS)
-    if club not in clubs:
+    if club not in rensyu.CLUB_BY_NAME:
         raise MinigameError(f"unknown practice-match club: {club}")
-    data = image.read_file(PRACTICE_PATH)
-    day = resolve_bank_string(PRACTICE_SOURCE, data, clubs[club], dictionary)
-    opponent = resolve_bank_string(PRACTICE_SOURCE, data, PRACTICE_OPPONENT, dictionary)
-    start = resolve_bank_string(PRACTICE_SOURCE, data, PRACTICE_START, dictionary)
     overlay = rensyu.load_overlay(image)
     bank = rensyu.CLUB_BY_NAME[club][3]
     image.read_file(bank)
+    text = festival.Bank(image, rensyu.TEXT_PATH, rensyu.GROUPS, rensyu.KINDS)
     payload = {
         "id": "practice-match",
         "club": club,
-        "lines": [day, opponent, start],
+        "lines": [],
         "rules": "five_club_matches",
         "overlay": rensyu.OVERLAY_PATH,
         "overlay_map": "confirmed",
@@ -478,42 +431,17 @@ def load_practice_match(
         except rensyu.RensyuError as exc:
             raise MinigameError(str(exc)) from exc
         payload["girls"] = payload["match"]["girls"]
+        groups = payload["match"]["groups"]
+    else:
+        slot = rensyu.CLUB_BY_NAME[club][2]
+        groups = [slot, rensyu.OPPONENT_GROUP, rensyu.START_GROUP]
+    for group in groups:
+        for kind, address in text.entries(group):
+            line = festival.resolve(text.blob, address, dictionary)
+            line["kind"] = kind
+            line["group"] = group
+            payload["lines"].append(line)
     return payload
-
-
-def load_twinbee(image: disc.DiscImage, dictionary: dict[str, dict]) -> dict:
-    return {
-        "id": "twinbee",
-        "lines": load_lines(image, TWINBEE_PATH, TWINBEE_SOURCE, TWINBEE_OFFSETS, dictionary),
-        "rules": "not_confirmed",
-        "overlay": "/CDROM/EXEDIR/BUNKASAI.EXN",
-        "overlay_map": "highly_likely",
-        "text": TWINBEE_PATH,
-        "note": "TwinBee instructions load from the dump; the shooter loop is not Confirmed",
-    }
-
-
-def load_taco(image: disc.DiscImage, dictionary: dict[str, dict]) -> dict:
-    data = image.read_file(TACO_PATH)
-    menu = [resolve_bank_string(TACO_SOURCE, data, offset, dictionary) for offset in TACO_MENU]
-    ending = [resolve_bank_string(TACO_SOURCE, data, offset, dictionary) for offset in TACO_END]
-    return {
-        "id": "taco",
-        "lines": menu + ending,
-        "rules": "taco_shooter",
-        "overlay": TACO_PATH,
-        "overlay_map": "confirmed",
-        "text": TACO_PATH,
-        "note": "TACO menu and ending labels load from the overlay",
-    }
-
-
-def load_files_only(name: str) -> dict:
-    return {
-        "id": name,
-        "rules": "not_confirmed",
-        "note": "dump files load; the original loop is not Confirmed",
-    }
 
 
 def load_festival(name: str, ctx: festival.Context) -> dict:
@@ -562,7 +490,7 @@ def load_minigame(
         return {
             "id": "catalogue",
             "games": games,
-            "rules": "not_confirmed",
+            "rules": "catalogue",
             "note": "Rev 4 minigame files are on the dump; spoon relay, scavenger, three-legged, ball rolling, the five club practice matches, and "
             + ", ".join(FESTIVAL_GAMES)
             + " can finish",
@@ -584,6 +512,11 @@ def load_minigame(
             partner=partner,
         )
     elif name == "practice-match":
+        records = rensyu.new_game_records()
+        if event is not None and club in rensyu.CLUB_BY_NAME:
+            if not 0 <= event <= 0xFFFF:
+                raise MinigameError("--event sets the club strength from 0 to 65535")
+            records[rensyu.CLUB_BY_NAME[club][1]]["strength"] = event
         played = load_practice_match(
             image,
             dictionary,
@@ -591,6 +524,7 @@ def load_minigame(
             girls=girls,
             guts=guts,
             stress=stress,
+            records=records,
             partner=rensyu.PARTNER_NONE,
             seed=seed,
             run_match=True,
@@ -613,6 +547,6 @@ def load_minigame(
         ctx.picker = getattr(driver, "pick", None)
         played = load_festival(name, ctx)
     else:
-        played = load_files_only(name)
+        raise MinigameError(f"no loop for minigame: {name}")
     played["games"] = games
     return played

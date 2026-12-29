@@ -4,34 +4,34 @@
     "source_sha256": "d53ce2fbf48b9755458ec5836508419ec660a98d4c6d00382bd937514ba55b2c",
     "english": "Today is the sports festival. Which event shall I enter?"
   },
-  "d95982305abcb1da": {
-    "id": "d95982305abcb1da",
-    "source_sha256": "1111ee72bd9b150f3121bf9b7c5ea0b495af1763b8bdb88d54d14abfe86266fa",
+  "55b319f168d3b7a6": {
+    "id": "55b319f168d3b7a6",
+    "source_sha256": "1021252b2bc4dc14bf8ae6b80c3795f450fc2063aced6839fd651a46be5d5a39",
     "english": "Spoon relay / Scavenger hunt / Enter a different event"
   },
-  "21065aa6ad5987b1": {
-    "id": "21065aa6ad5987b1",
-    "source_sha256": "34a739825eccec7550f3215872f8a2324409ab33df28e1a16045188d783c13bc",
+  "f64448127806a110": {
+    "id": "f64448127806a110",
+    "source_sha256": "97de9420cec3ff04fc3565eccb942ac1d414a6512b237fcd476367aa5516f0a6",
     "english": "Three-legged race / Ball rolling / Enter a different event"
   },
-  "cf4af1ed45ee0b47": {
-    "id": "cf4af1ed45ee0b47",
-    "source_sha256": "15546d40eebe9b12ba428ad930e222df0425835dae3ff181a6e6c2d77eb467e1",
+  "7fb50e9015394278": {
+    "id": "7fb50e9015394278",
+    "source_sha256": "e725142e0e216ebd1165dd0eb9e82896f6163b9f5d393a88dd64556474dfb09f",
     "english": "This minigame cannot be played with a mouse."
   },
-  "4a3ffc2b258e724f": {
-    "id": "4a3ffc2b258e724f",
-    "source_sha256": "4156a08607a86ad447e30d031b05d53f33ff7f2982f79f107a84c95add554b1d",
+  "7c6c841d00b766c9": {
+    "id": "7c6c841d00b766c9",
+    "source_sha256": "057d9d044cbabc749abbb976528ceebff5d7582c6e771acba8325bed2f6d4f9d",
     "english": "Will you connect a pad?"
   },
-  "509abab0f84c8308": {
-    "id": "509abab0f84c8308",
-    "source_sha256": "b4ceeefe8a628057b89ba44865e66e6781ac75972e7a3930f268d3955684a3cd",
+  "379b528e60f65d19": {
+    "id": "379b528e60f65d19",
+    "source_sha256": "da948ae684d29506e46dba758a8b0aa4dd1ccd708f8e47cb67ec333edf408f77",
     "english": "Thank you. When you are ready, press any button."
   },
-  "601536386362659c": {
-    "id": "601536386362659c",
-    "source_sha256": "edb74439a633dce4cd049839c66eab3570bd0e92b61fbf6be9ff6274e38a6340",
+  "a9887bffda15d2ab": {
+    "id": "a9887bffda15d2ab",
+    "source_sha256": "b4e36c751191b930cb44f04b40c62c1c5887f84f40d092ef05c2bdce92837017",
     "english": "Today is the sports festival. Forget being ill. I am entering an event."
   },
   "fcf096537d9fd4d9": {
@@ -39,34 +39,34 @@
     "source_sha256": "dd03a50c6c448657d24d20a98f713a288d7d2b038f529f620f19b869ddf7fcd6",
     "english": "Today is the baseball club practice match."
   },
-  "c0ddfdb2768845d5": {
-    "id": "c0ddfdb2768845d5",
-    "source_sha256": "f7402c9d01fdd192f3faf7a4da31865d2aa99d626bac61b3a8cf10adacd0aec5",
+  "740690ffb0ddb35e": {
+    "id": "740690ffb0ddb35e",
+    "source_sha256": "623ad84a0772a8efdac7ad81cef0b875441b42e143f2e5fc70fecd09ae5344df",
     "english": "Today is the soccer club practice match."
   },
-  "a29a8a7ad960afba": {
-    "id": "a29a8a7ad960afba",
-    "source_sha256": "b7b23474238db6e1d89c418ece21b8401e4e01ea05609d07168b55910d645f85",
+  "1b147a07d6fe9a56": {
+    "id": "1b147a07d6fe9a56",
+    "source_sha256": "30e7442c1930d18750d40e5e342351da71111a962998e2e6bf2d13ef2baa9ca0",
     "english": "Today is the tennis club practice match."
   },
-  "50dbac4abd0e9534": {
-    "id": "50dbac4abd0e9534",
-    "source_sha256": "aad3be6b33e3e3c8f79e59e19884433d1624380ea59fa7709a59f966925c649c",
+  "59765be6c967b475": {
+    "id": "59765be6c967b475",
+    "source_sha256": "7aa710f0b10dc20cf938a50a4bea0b367a03083ab9793f35379023a0cb582250",
     "english": "Today is the swimming club practice match."
   },
-  "8742aa59b97d9a7e": {
-    "id": "8742aa59b97d9a7e",
-    "source_sha256": "8d46169f9328b37bea99251bb881f965c6994262b0e7574af48f451783593367",
+  "c3326db64cce288a": {
+    "id": "c3326db64cce288a",
+    "source_sha256": "5c4fe821e185a96de4ce678ca9958f6b468800a1ed68c76a2396420cb22ce5c5",
     "english": "Today is the basketball club practice match."
   },
-  "a0826fb46103da85": {
-    "id": "a0826fb46103da85",
-    "source_sha256": "99f41adec9ed2de2a7260508f038a1339fd8a592732450fd88d3866a1c162a9f",
+  "46422edad6dd034d": {
+    "id": "46422edad6dd034d",
+    "source_sha256": "9c85a4368459a494586e86e75814d899283152574294d5454c38972eb0879af0",
     "english": "The opposing school is Daitokyo High."
   },
-  "50bb3fb32a591be2": {
-    "id": "50bb3fb32a591be2",
-    "source_sha256": "1839d01075a5ddef7b3771b93907ff310f6933b20deeb27da8b4f3585cb19ccd",
+  "200761c9ec991a1d": {
+    "id": "200761c9ec991a1d",
+    "source_sha256": "c656bd19cf0ba8b45ea6af86420103ecbd052b5439d7b54f7f69c8dc247c2452",
     "english": "Match start"
   },
   "3e22d1d3b0e0153f": {
@@ -149,9 +149,9 @@
     "source_sha256": "b7add62a6d817dedd72d5b9213af3839ac62ef72ea5d9417039f7d6e6f403105",
     "english": "EXIT"
   },
-  "09bf31df349956d3": {
-    "id": "09bf31df349956d3",
-    "source_sha256": "ebc86a6fddeb1ab785cb4b7301f30b16ac586607dea13501c71f113300d3faa6",
+  "4a3789cafa1f0cc8": {
+    "id": "4a3789cafa1f0cc8",
+    "source_sha256": "769817202f01df1eb863a474fc745372185866bec7f53b711084294047bb904e",
     "english": "MISSION COMPLETE"
   },
   "4ceb96b81fe280f0": {

@@ -15,7 +15,7 @@ Start with [EVIDENCE.md](EVIDENCE.md), then follow the game path:
 6. [AUDIO.md](AUDIO.md) — CD-DA, XA, SEQ, SFX, and STR movies
 7. [CALENDAR.md](CALENDAR.md) — dates, stats, and the daily hub
 8. [EVENTS.md](EVENTS.md) — conversation tables and the first encounter
-9. [MINIGAMES.md](MINIGAMES.md) — catalogue, text banks, and club practice matches
+9. [MINIGAMES.md](MINIGAMES.md) — catalogue, text banks, and the practice-match, festival, and shooter loops
 10. [SPORTS_DAY.md](SPORTS_DAY.md) — `TAIIKU.EXN` loops already on PC
 
 [ARCHITECTURE.md](ARCHITECTURE.md) is the short layer view.
