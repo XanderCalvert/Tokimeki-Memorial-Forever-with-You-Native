@@ -28,6 +28,7 @@ import serifu
 import session
 import shooting
 import stats
+import taco
 import taiiku
 import tama
 import twinbee
@@ -74,13 +75,7 @@ class Rev4MinigameTests(unittest.TestCase):
         sports = next(game for game in games if game["id"] == "sports-day")
         self.assertEqual(sports["rules"], "spoon_scavenger_ninin_tama")
         self.assertEqual(sports["overlay_map"], "confirmed")
-        self.assertTrue(
-            all(
-                game["rules"] == "not_confirmed"
-                for game in games
-                if game["id"] not in {"sports-day", "practice-match", *minigame.FESTIVAL_GAMES}
-            )
-        )
+        self.assertTrue(all(game["rules"] != "not_confirmed" for game in games))
         practice_rules = next(game for game in games if game["id"] == "practice-match")
         self.assertEqual(practice_rules["rules"], "five_club_matches")
         taco = next(game for game in games if game["id"] == "taco")
@@ -746,6 +741,71 @@ class Rev4MinigameTests(unittest.TestCase):
             ctx = self.festival_context(image, choice=6, stats=strong)
             ctx.event = 1
             self.assertEqual(rpg_battle.play(ctx)["summary"]["skill"], 1)
+
+    @unittest.skipUnless(REV4_CUE.exists(), "local Rev 4 dump is not present")
+    def test_taco_runs_three_bosses_and_ranks(self) -> None:
+        def tap(game, button):
+            game.tick(button)
+            game.tick(0)
+
+        def choose(game, row):
+            while game.cursor != row:
+                tap(game, festival.PAD_DOWN)
+            tap(game, festival.PAD_CIRCLE)
+            while game.mode == 3 and not game.finished:
+                game.tick(0)
+
+        with disc.DiscImage.open(REV4_CUE) as image:
+            ctx = self.festival_context(image)
+            game = taco.Taco(ctx)
+            self.assertEqual(game.captions()[0][2], "GAME START")
+            self.assertEqual(game.kind_nodes[11:], [9, 6, 6, 5, 13, 9])
+            self.assertEqual(game.cos(0xA00), game.sin(0xE00))
+            self.assertEqual(game.normalize(100, 0, 0)[0] >> 4, 256)
+            choose(game, 1)
+            self.assertEqual(game.mode, 4)
+            tap(game, festival.PAD_RIGHT)
+            self.assertEqual(game.options[0], 1)
+            tap(game, festival.PAD_CROSS)
+            choose(game, 3)
+            self.assertEqual(game.mode, 7)
+            tap(game, festival.PAD_CROSS)
+            choose(game, 2)
+            self.assertEqual(game.mode, 5)
+            tap(game, festival.PAD_CIRCLE)
+            choose(game, 0)
+            self.assertEqual(game.mode, 11)
+            for _ in range(120):
+                game.tick(festival.PAD_CIRCLE)
+            self.assertTrue(any(shot.on for shot in game.shots[0]))
+            self.assertTrue(game.sprites())
+            tap(game, taco.PAD_START)
+            self.assertEqual(game.ending, "GAME OVER")
+            while not game.finished:
+                game.tick(game.autopilot())
+            self.assertEqual(game.result()["summary"]["bosses"], 0)
+
+            ctx = self.festival_context(image)
+            game = taco.Taco(ctx)
+            seen = set()
+            while not game.finished and game.frame < 40000:
+                game.tick(game.autopilot())
+                if game.mode not in seen or game.frame % 300 == 0:
+                    seen.add(game.mode)
+                    game.captions()
+                    game.sprites()
+                    game.status()
+            self.assertTrue(game.finished)
+            self.assertLessEqual({11, 12, 21, 22, 31, 32, 45, 8, 9, 5}, seen)
+            summary = game.result()["summary"]
+            self.assertEqual(summary["ending"], "MISSION COMPLETE")
+            self.assertEqual(summary["bosses"], 3)
+            self.assertTrue(summary["ranking"].startswith(f"AAA {summary['score']}, "))
+            self.assertEqual(ctx.lines[0]["text"], "GAME START")
+
+            game = taco.Taco(self.festival_context(image))
+            choose(game, 4)
+            self.assertEqual(game.result()["summary"]["ending"], "exit")
 
 
 if __name__ == "__main__":

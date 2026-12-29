@@ -377,7 +377,7 @@ practice-match text is in `SHIAI/SIAI_TX.BIN`, TwinBee instructions
 are in `BUNKA/TWINBEE.BIN`, and `TACO.EXN` holds GAME START, SCORES,
 and GAME OVER. Sports-day choices use `0x71`. The fortune loop is in
 `BUNKASAI.EXN`. Goldfish scooping and the shooting gallery run from `EN_NICHI.EXN`.
-RPG battles run from `RPG_BAT.EXN`.
+RPG battles run from `RPG_BAT.EXN`. TACO runs from `TACO.EXN`.
 Practice matches load `RENSYU.EXN`. Sports day starts from
 `CALROM.NBN` day type 4.
 
@@ -400,7 +400,7 @@ Practice matches load `RENSYU.EXN`. Sports day starts from
 - [x] Transpose the goldfish loop
 - [x] Transpose the shooting-gallery loop
 - [x] Transpose the RPG battle loop
-- [ ] Transpose the TACO loop
+- [x] Transpose the TACO loop
 - [ ] Verify each finished minigame against dump and runtime behaviour
 
 **Done when:** every original minigame can be started and finished on PC.
@@ -425,9 +425,9 @@ the `BUNKASAI.EXN` compatibility. `--minigame goldfish` scoops fish
 from `EN_NICHI.EXN` until the scoop tears. `--minigame shooting` fires
 five shots and plays the partner's `DATE.EXN` reaction. `--minigame
 rpg-battle --choice 1` to `7` fights each `RPG_BAT.EXN` battle to a win
-or a loss. TACO menu labels follow the same path. The dump stays
-unchanged. The other minigame loops are not Confirmed, so this phase is
-not Done. CPU fall frames use a host RNG seed in place of BIOS `rand`,
+or a loss. `--minigame taco` runs the three `TACO.EXN` stages and bosses
+and tallies the score. The dump stays unchanged. The phase waits on a
+final check of every minigame. CPU fall frames use a host RNG seed in place of BIOS `rand`,
 so exact CPU stumble timing is Possible rather than Confirmed.
 Fade-timer frame counts assume one host frame per EXE clock tick,
 which is Highly likely. Aftermath helper duration and the

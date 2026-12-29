@@ -109,8 +109,8 @@ def rcos(table: list[int], angle: int) -> int:
     if angle < 0x801:
         return -table[angle - 0x400]
     if angle < 0xC01:
-        return table[angle - 0x800]
-    return -table[0xC00 - angle]
+        return -table[0xC00 - angle]
+    return table[angle - 0xC00]
 
 
 def with_high_half(fix: int, half: int) -> int:

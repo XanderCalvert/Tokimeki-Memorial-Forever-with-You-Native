@@ -1033,6 +1033,7 @@ def play_festival_window(ctx, game) -> None:
     )
     canvas.pack(pady=8)
     ttk.Label(frame, text=game.controls, wraplength=game.width * scale).pack(anchor=tk.W)
+    keys = {**FESTIVAL_KEYS, **getattr(game, "keys", {})}
     held: set[str] = set()
     state = {"after": None, "tap": 0, "started": False}
     shown = len(ctx.lines)
@@ -1044,16 +1045,16 @@ def play_festival_window(ctx, game) -> None:
         )
 
     def press(event) -> None:
-        key = event.keysym if event.keysym in FESTIVAL_KEYS else event.keysym.lower()
+        key = event.keysym if event.keysym in keys else event.keysym.lower()
         if event.keysym == "Return" and not state["started"]:
             begin()
-        elif key in FESTIVAL_KEYS:
+        elif key in keys:
             if key not in held:
-                state["tap"] |= FESTIVAL_KEYS[key]
+                state["tap"] |= keys[key]
             held.add(key)
 
     def release(event) -> None:
-        key = event.keysym if event.keysym in FESTIVAL_KEYS else event.keysym.lower()
+        key = event.keysym if event.keysym in keys else event.keysym.lower()
         held.discard(key)
 
     root.bind("<KeyPress>", press)
@@ -1063,7 +1064,7 @@ def play_festival_window(ctx, game) -> None:
         mask = state["tap"]
         state["tap"] = 0
         for key in held:
-            mask |= FESTIVAL_KEYS[key]
+            mask |= keys[key]
         game.tick(mask)
         canvas.delete("all")
         for x, y, size, colour in game.sprites():

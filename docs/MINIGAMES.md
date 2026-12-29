@@ -17,7 +17,7 @@ dictionary, with Japanese fallback.
 | `goldfish` | Confirmed `EN_NICHI.EXN` | `EN_GAME/KINGYO.BIN` | Scoop fish until the scoop tears |
 | `shooting` | Confirmed `EN_NICHI.EXN` | `EN_GAME/SHATEKI.BIN`, `SERIFU/DATE_*.BIN` | Five shots at moving prizes |
 | `rpg-battle` | Confirmed `RPG_BAT.EXN` | overlay messages, `BATTLE/*.BIN` | Seven battles with commands, partners, and club skills |
-| `taco` | Confirmed `TACO.EXN` | overlay labels, `TACO/*.TMD` | Menu labels only |
+| `taco` | Confirmed `TACO.EXN` | overlay labels, `TACO/*_MTX.NBN` | Three stages and bosses against a clock |
 
 `TACO.EXN` holds the ASCII labels GAME START, SCORES, and GAME OVER.
 `F_DANCE.BIN` starts with text, not code.
@@ -238,9 +238,41 @@ place the player name, partner name, or number with `{p}`, `{G}`, and
 `{n}`. Possible: animation and voice lengths are shortened to the message
 timings, and pause and its button codes are left out.
 
+## TACO
+
+`runtime/taco.py`. Confirmed on the local Rev 4 dump: `TACO.EXN`
+`0x80132000` dispatches its states through `0x8015D410`. GAME START leads
+through three stages (`0x80138250`, `0x80138420`, `0x80138650`), each
+followed by a boss (`0x801480B0`, `0x80148FE0`, `0x80149F90`).
+
+- The player has 18000 frames and a 255-point shield. An enemy bullet
+  costs 4 shield and a collision costs 12. Rolling makes the player
+  briefly invulnerable.
+- Circle fires and Cross drops a bomb by default. The options screen
+  changes those buttons, the roll buttons, and automatic fire.
+- A wingman flies alongside and fires its own shots. Destroyed enemies
+  drop weapon changes, missiles, bombs, shield, and score bonuses.
+- Enemies use records 16 to 62. `0x8013BA94` scores hits from
+  `0x8015F514`, or a flat 400, 200, or 800 on the three bosses.
+- Each boss is a rig of nodes posed from `TACO/BS01_MTX.NBN`,
+  `DRA_MTX.NBN`, and `TAKO_MTX.NBN`. Its hit parts follow those nodes.
+- The run ends with MISSION COMPLETE after the third boss, TIME OVER when
+  the clock runs out, or GAME OVER when the shield is gone or Start is
+  pressed.
+- `0x80138AFC` adds the round, time, bomb, and shield bonuses and caps the
+  total at 9999999. A top-three score opens the three-letter name entry.
+
+In the window, Q and E roll, A and D roll with the R2-L2 option, and
+Enter is Start. The PC run opens on the menu and ends after the ranking
+screen. The intro, title, attract mode, and the OPERATIONS tutorial are
+left out, and the ranking lasts for one session. Possible: missile
+targeting `0x801407D4` compares an unset stack value, so the first
+eligible target is taken, and boss 2 movement `0x801536BC` uses the last
+head index for a register left by the previous call.
+
 ## Gaps
 
-TACO still needs a dump-backed start and finish. A practice-match
+A practice-match
 win nibble above 10 indexes past the 11 copied thresholds; that stack
 read is not Confirmed. The hub does not yet start the match from the
 third-Sunday date gate. Club records are not yet kept in a save.

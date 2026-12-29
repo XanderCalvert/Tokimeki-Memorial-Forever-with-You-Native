@@ -38,8 +38,8 @@ and opening movies. The hub starts on 95-04-04, runs dump daily
 commands, and shows dictionary-backed prompts. On 95-06-03 it starts
 the sports-day menu. `--scene` now walks the
 dump GEKO conversation tables for that first encounter. `--minigame`
-lists dump minigames and can open the sports-day menu and TACO overlay
-labels. `--minigame twinbee` plays the TwinBee time attack from `TT.EXN`, and
+lists dump minigames and can open the sports-day menu. `--minigame taco`
+plays the `TACO.EXN` shooter. `--minigame twinbee` plays the TwinBee time attack from `TT.EXN`, and
 `--minigame fortune` reads compatibility with a girl. `--minigame goldfish`
 plays goldfish scooping and `--minigame shooting` the shooting gallery. `--minigame rpg-battle`
 fights an `RPG_BAT.EXN` battle. `--minigame practice-match`
@@ -52,7 +52,7 @@ match and pays the dump rewards. `--minigame folk-dance --girls 0,1,2`
 runs the folk dance. Add `--load N` to use a save's stats
 and girls, and `--save N` to keep the result. Longer English wraps and
 pages in a PC text box. Unknown dumps are refused. The dump stays
-unchanged. Other minigame loops are not Confirmed yet. See [plan.md](plan.md)
+unchanged. See [plan.md](plan.md)
 for the later phases.
 
 - known dump identities in [`data/discs.json`](data/discs.json)
@@ -62,7 +62,7 @@ for the later phases.
 - English scene, boot, hub, speaker, and minigame entries in `translations/en-GB/`
 - a host that boots Rev 4, plays a dump-backed conversation, draws dump
   graphics, plays dump audio and movies, runs the daily hub, and opens
-  dump minigame menus
+  dump minigames
 
 The first fully supported dump is Japan Rev 4 (`SLPS-00065`, `VER143`).
 Other known dumps are detected first.

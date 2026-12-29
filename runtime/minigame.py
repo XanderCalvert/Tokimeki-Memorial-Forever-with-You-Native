@@ -8,8 +8,8 @@ Spoon-relay, scavenger, three-legged, and ball-roll physics come from
 `TAIIKU.EXN`. Scavenger results write dump girl fields, then the
 aftermath leaves the event. Practice matches load `RENSYU.EXN` and
 resolve each club from the club record, threshold table, and result
-writes in that overlay. Folk dance runs from `TAIIKU.EXN`. Other
-shooter and stall loops are not Confirmed yet.
+writes in that overlay. Folk dance runs from `TAIIKU.EXN`. The festival
+and shooter loops in `FESTIVAL_GAMES` each run from their own overlay.
 """
 from __future__ import annotations
 
@@ -33,6 +33,7 @@ import serifu
 import rpg_battle
 import shooting
 import strings
+import taco
 import rensyu
 import twinbee
 import taiiku
@@ -71,7 +72,7 @@ PRACTICE_START = 0x022C
 
 TWINBEE_OFFSETS = (0x0000, 0x0030, 0x0080, 0x009C, 0x00B4, 0x00C8, 0x00DC, 0x010C, 0x0150)
 TACO_MENU = (0x2B640, 0x2B64C, 0x2B658, 0x2B664, 0x2B670)
-TACO_END = (0x2B9AF, 0x2B9C4, 0x2B9D0)
+TACO_END = (0x2B9B0, 0x2B9C4, 0x2B9D0)
 
 CATALOGUE = (
     {
@@ -161,8 +162,8 @@ CATALOGUE = (
         "overlay": TACO_PATH,
         "overlay_map": "confirmed",
         "text": TACO_PATH,
-        "files": (TACO_PATH, "/CDROM/TACO/TAKO.TMD", "/CDROM/TACO/JIKI.TMD"),
-        "rules": "not_confirmed",
+        "files": (TACO_PATH, *taco.POSE_FILES, "/CDROM/TACO/TAKO.TMD", "/CDROM/TACO/JIKI.TMD"),
+        "rules": "taco_shooter",
     },
 )
 
@@ -197,6 +198,11 @@ FESTIVAL_GAMES = {
         rpg_battle.play,
         "RPG battle runs the RPG_BAT.EXN fight; --choice 1 to 7 picks the battle, "
         "--partner the companion, and --event 0 to 11 a club skill",
+    ),
+    "taco": (
+        taco.play,
+        "TACO runs the three TACO.EXN stages and bosses within 18000 frames; "
+        "the result is the ending and the tallied score",
     ),
 }
 
@@ -494,11 +500,11 @@ def load_taco(image: disc.DiscImage, dictionary: dict[str, dict]) -> dict:
     return {
         "id": "taco",
         "lines": menu + ending,
-        "rules": "not_confirmed",
+        "rules": "taco_shooter",
         "overlay": TACO_PATH,
         "overlay_map": "confirmed",
         "text": TACO_PATH,
-        "note": "TACO menu text loads from the overlay; the shooter loop is not Confirmed",
+        "note": "TACO menu and ending labels load from the overlay",
     }
 
 
@@ -606,8 +612,6 @@ def load_minigame(
         ctx.event = event
         ctx.picker = getattr(driver, "pick", None)
         played = load_festival(name, ctx)
-    elif name == "taco":
-        played = load_taco(image, dictionary)
     else:
         played = load_files_only(name)
     played["games"] = games
