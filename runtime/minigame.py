@@ -27,6 +27,7 @@ if str(RUNTIME) not in sys.path:
 import dance
 import disc
 import festival
+import fortune
 import serifu
 import strings
 import rensyu
@@ -44,7 +45,6 @@ TWINBEE_SOURCE = "BUNKA/TWINBEE.BIN"
 DANCE_PATH = "/CDROM/TAIIKU/F_DANCE.BIN"
 DANCE_SOURCE = "TAIIKU/F_DANCE.BIN"
 FORTUNE_PATH = "/CDROM/BUNKA/URANAI.BIN"
-FORTUNE_SOURCE = "BUNKA/URANAI.BIN"
 TACO_PATH = "/CDROM/EXEDIR/TACO.EXN"
 TACO_SOURCE = "EXEDIR/TACO.EXN"
 
@@ -118,11 +118,11 @@ CATALOGUE = (
     },
     {
         "id": "fortune",
-        "overlay": "/CDROM/EXEDIR/BUNKASAI.EXN",
-        "overlay_map": "highly_likely",
+        "overlay": fortune.OVERLAY_PATH,
+        "overlay_map": "confirmed",
         "text": FORTUNE_PATH,
         "files": (FORTUNE_PATH,),
-        "rules": "not_confirmed",
+        "rules": "blood_compatibility",
     },
     {
         "id": "goldfish",
@@ -174,6 +174,11 @@ FESTIVAL_GAMES = {
         twinbee.play,
         "TwinBee time attack runs the four TT.EXN stages and bosses; "
         "the result is the number of bosses beaten",
+    ),
+    "fortune": (
+        fortune.play,
+        "fortune pairs the player with a girl and reads the BUNKASAI.EXN blood table; "
+        "--choice picks the girl and --event brings a companion",
     ),
 }
 
@@ -479,24 +484,6 @@ def load_taco(image: disc.DiscImage, dictionary: dict[str, dict]) -> dict:
     }
 
 
-def load_intro(
-    image: disc.DiscImage,
-    dictionary: dict[str, dict],
-    name: str,
-    path: str,
-    source: str,
-) -> dict:
-    data = image.read_file(path)
-    line = resolve_bank_string(source, data, 0, dictionary)
-    return {
-        "id": name,
-        "lines": [line],
-        "rules": "not_confirmed",
-        "text": path,
-        "note": "dump intro text loads; the original loop is not Confirmed",
-    }
-
-
 def load_files_only(name: str) -> dict:
     return {
         "id": name,
@@ -598,11 +585,11 @@ def load_minigame(
             mash_every=mash_every,
         )
         ctx.driver = driver
+        ctx.event = event
+        ctx.picker = getattr(driver, "pick", None)
         played = load_festival(name, ctx)
     elif name == "taco":
         played = load_taco(image, dictionary)
-    elif name == "fortune":
-        played = load_intro(image, dictionary, name, FORTUNE_PATH, FORTUNE_SOURCE)
     else:
         played = load_files_only(name)
     played["games"] = games

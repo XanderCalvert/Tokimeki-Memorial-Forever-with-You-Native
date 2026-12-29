@@ -375,8 +375,8 @@ mashes until scroll 1025 and the dump finish check. Results at
 `0x1494` leaves the scavenger. Sports-day text is in `TAIIKU/TAI_TX.BIN`,
 practice-match text is in `SHIAI/SIAI_TX.BIN`, TwinBee instructions
 are in `BUNKA/TWINBEE.BIN`, and `TACO.EXN` holds GAME START, SCORES,
-and GAME OVER. Sports-day choices use `0x71`. Overlay mapping for
-BUNKASAI and EN_NICHI is Highly likely from directory names.
+and GAME OVER. Sports-day choices use `0x71`. The fortune loop is in
+`BUNKASAI.EXN`. Overlay mapping for EN_NICHI is Highly likely from directory names.
 Practice matches load `RENSYU.EXN`. Sports day starts from
 `CALROM.NBN` day type 4.
 
@@ -395,7 +395,7 @@ Practice matches load `RENSYU.EXN`. Sports day starts from
 - [x] Transpose the five club practice-match loops
 - [x] Transpose the folk-dance loop
 - [x] Transpose the TwinBee loop
-- [ ] Transpose the fortune loop
+- [x] Transpose the fortune loop
 - [ ] Transpose the goldfish loop
 - [ ] Transpose the shooting-gallery loop
 - [ ] Transpose the RPG battle loop
@@ -419,7 +419,8 @@ from `RENSYU.EXN`, finishes, and pays the dump rewards.
 `--minigame folk-dance --girls 0,1,2` runs the `TAIIKU.EXN` folk dance
 through its three partners and pays their reward. `--minigame twinbee`
 runs the `TT.EXN` time attack until the four bosses fall or the lives
-run out. TACO menu labels follow the same path. The dump stays
+run out. `--minigame fortune` pairs the player with a girl and reports
+the `BUNKASAI.EXN` compatibility. TACO menu labels follow the same path. The dump stays
 unchanged. The other minigame loops are not Confirmed, so this phase is
 not Done. CPU fall frames use a host RNG seed in place of BIOS `rand`,
 so exact CPU stumble timing is Possible rather than Confirmed.

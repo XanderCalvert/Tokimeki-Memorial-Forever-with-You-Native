@@ -253,6 +253,22 @@ class Context:
         self.stat_deltas: dict[str, int] = {}
         self.speaker = 0
         self.driver = None
+        self.event: int | None = None
+        self.picker = None
+
+    def pick(self, options: list[int], labels: list[str]) -> int:
+        """Choose one option from `--choice`, the host window, or the first entry."""
+        if not options:
+            raise FestivalError("there is nothing to choose")
+        if self.choice is not None:
+            if self.choice not in options:
+                raise FestivalError(f"--choice must be one of {', '.join(map(str, options))}")
+            return self.choice
+        if self.picker is not None:
+            chosen = self.picker(self, options, labels)
+            if chosen in options:
+                return chosen
+        return options[0]
 
     def rand(self) -> int:
         return self.rng.randrange(0x8000)

@@ -18,6 +18,7 @@ if str(TOOLS) not in sys.path:
 import dance
 import disc
 import festival
+import fortune
 import host
 import minigame
 import rensyu
@@ -641,6 +642,27 @@ class Rev4MinigameTests(unittest.TestCase):
                 idle.tick(0)
             self.assertTrue(idle.finished)
             self.assertEqual(idle.stage, 0)
+
+    @unittest.skipUnless(REV4_CUE.exists(), "local Rev 4 dump is not present")
+    def test_fortune_reads_blood_compatibility(self) -> None:
+        with disc.DiscImage.open(REV4_CUE) as image:
+            ctx = self.festival_context(image, (0, 3), choice=3)
+            ctx.profile["blood"] = "A"
+            ctx.profile["shiori_birthday"] = [1, 1]
+            played = fortune.play(ctx)
+            self.assertEqual(played["summary"]["girl"], 3)
+            self.assertEqual(played["summary"]["compatibility"], "normal")
+            groups = [line.get("group") for line in played["lines"] if "group" in line]
+            self.assertEqual(groups, [0, 1, 2, 4])
+            with self.assertRaises(festival.FestivalError):
+                fortune.play(self.festival_context(image, (0,), choice=5))
+            guest = self.festival_context(image, (0, 2))
+            guest.profile["shiori_birthday"] = [2, 11]
+            guest.event = 2
+            played = fortune.play(guest)
+            self.assertEqual(played["lines"][0]["group"], 1)
+            self.assertEqual(played["summary"]["compatibility"], "special")
+            self.assertEqual(played["lines"][-1]["group"], 6)
 
 
 if __name__ == "__main__":

@@ -1094,6 +1094,36 @@ def play_festival_window(ctx, game) -> None:
     root.mainloop()
 
 
+def pick_festival_window(ctx, options: list[int], labels: list[str]) -> int | None:
+    import tkinter as tk
+    from tkinter import ttk
+
+    root = tk.Tk()
+    root.title("Tokimeki Memorial: Forever with You — Native")
+    root.geometry("+40+40")
+    frame = ttk.Frame(root, padding=16)
+    frame.pack(fill=tk.BOTH, expand=True)
+    prompt = ctx.lines[-1]["text"] if ctx.lines else "Choose."
+    ttk.Label(frame, text=prompt, wraplength=480).pack(anchor=tk.W, pady=(0, 8))
+    grid = ttk.Frame(frame)
+    grid.pack(anchor=tk.W)
+    chosen = {"value": None}
+
+    def choose(value: int) -> None:
+        chosen["value"] = value
+        root.destroy()
+
+    for index, (value, label) in enumerate(zip(options, labels)):
+        ttk.Button(grid, text=label, command=lambda value=value: choose(value)).grid(
+            row=index % 3, column=index // 3, padx=4, pady=4, sticky="ew"
+        )
+    root.mainloop()
+    return chosen["value"]
+
+
+play_festival_window.pick = pick_festival_window
+
+
 def photo_from_graphics(graphics: dict, zoom: int = 2):
     import tkinter as tk
 

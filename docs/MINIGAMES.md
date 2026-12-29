@@ -13,7 +13,7 @@ dictionary, with Japanese fallback.
 | `folk-dance` | Confirmed `TAIIKU.EXN` | `TAIIKU/F_DANCE.BIN` | Three partners dance and gain friendship |
 | `practice-match` | Confirmed `RENSYU.EXN` | `SHIAI/SIAI_TX.BIN` and club banks | Five club matches finish and pay their rewards |
 | `twinbee` | Confirmed `TT.EXN` | `BUNKA/TWINBEE.BIN` | Four stages and bosses, timed |
-| `fortune` | Highly likely `BUNKASAI.EXN` | `BUNKA/URANAI.BIN` | Not Confirmed |
+| `fortune` | Confirmed `BUNKASAI.EXN` | `BUNKA/URANAI.BIN` | Blood-type compatibility with one girl |
 | `goldfish` | Highly likely `EN_NICHI.EXN` | `EN_GAME/KINGYO.BIN` | Not Confirmed |
 | `shooting` | Highly likely `EN_NICHI.EXN` | `EN_GAME/SHATEKI.BIN` | Not Confirmed |
 | `rpg-battle` | Highly likely `RPG_BAT.EXN` | battle banks | Not Confirmed |
@@ -138,9 +138,26 @@ The PC run skips the title, config, and ranking screens. Trio enemies
 aim from their spawn point, where the original reads a stale slot
 position. Highly likely: one host frame matches one original frame.
 
+## Fortune
+
+`runtime/fortune.py`. Confirmed on the local Rev 4 dump:
+`BUNKASAI.EXN` `0x8015AF90` loads `URANAI.BIN`. With no companion, or
+when girl 0 or 2 is in club 3 at relation 4 and the player is outside
+club 3, group 0 asks for an eligible girl from 0-10. Group 1 names her,
+both names and blood types appear, and group 2 computes the result.
+
+`0x8015B82C` indexes `0x80160B50` by the girl's blood type and the
+player's. Girl 2 in club 3 gives the special result when the player is
+outside club 3. Groups 3-6 report good, normal, bad, and special.
+`NAME_ENT.EXN` `0x80138F60` fixes the other girls' blood types and sets
+their clubs from Shiori's birthday.
+
+`--choice` picks the girl and `--event` brings a companion. The host RNG
+stands in for BIOS `rand` when a girl's club is rolled.
+
 ## Gaps
 
-Every catalogue entry other than sports day, folk dance, TwinBee, and the five
+Every catalogue entry other than sports day, folk dance, TwinBee, fortune, and the five
 club practice matches still needs a dump-backed start and finish. A practice-match
 win nibble above 10 indexes past the 11 copied thresholds; that stack
 read is not Confirmed. The hub does not yet start the match from the

@@ -39,7 +39,8 @@ commands, and shows dictionary-backed prompts. On 95-06-03 it starts
 the sports-day menu. `--scene` now walks the
 dump GEKO conversation tables for that first encounter. `--minigame`
 lists dump minigames and can open the sports-day menu and TACO overlay
-labels. `--minigame twinbee` plays the TwinBee time attack from `TT.EXN`. `--minigame practice-match`
+labels. `--minigame twinbee` plays the TwinBee time attack from `TT.EXN`, and
+`--minigame fortune` reads compatibility with a girl. `--minigame practice-match`
 runs the five club matches from `RENSYU.EXN`.
 `--minigame sports-day --choice 0` runs the spoon-relay loop,
 `--choice 1` runs the scavenger intro, borrow walk, return stretch, results, and aftermath, `--choice 2 --event 0`
