@@ -80,8 +80,8 @@ stand-in.
 A win advances the win nibble with wrap at 16 and adds 2 to girl field
 `0x1BE` for girls 0-12. A loss adds 10 to guts `0x800E626A` and 10 to
 stress `0x800E626E`. If the partner byte is not `0xFF`, that girl field
-`0x1C2` gains 2. The PC match leaves the partner at `0xFF` until girl
-relationship fields are kept in the save. A loaded save keeps the guts,
+`0x1C2` gains 2. The PC match leaves the partner at `0xFF`; the spectator
+pick is listed under [Gaps](#gaps). A loaded save keeps the guts,
 stress, and girl writes, with stats capped at 999 as in the other
 minigames.
 
@@ -281,7 +281,43 @@ head index for a register left by the previous call.
 
 ## Gaps
 
-A practice-match
-win nibble above 10 indexes past the 11 copied thresholds; that stack
-read is not Confirmed. The hub does not yet start the match from the
-third-Sunday date gate. Club records are not yet kept in a save.
+Sports-day gaps are in [SPORTS_DAY.md](SPORTS_DAY.md#gaps).
+
+### Hub and saves
+
+- Only sports day starts from the hub. Folk dance, practice matches,
+  TwinBee, fortune, goldfish, the shooting gallery, RPG battles, and TACO
+  start from `--minigame`. Each still needs wiring to its original
+  caller, such as the third-Sunday gate for practice matches,
+  `BUNKASAI.EXN` for TwinBee, `DATE.EXN` for the shooting gallery, and
+  the callers in the RPG battle table. The callers for folk dance,
+  fortune, goldfish, and TACO still need to be traced.
+- Results that the original hands back to its caller, such as the TwinBee
+  boss count at `0x800E7C1E` and the RPG battle result at `0x80122BB0`,
+  are only reported.
+- Club records at `0x800E67BC` are not kept in a save. Practice-match
+  strength and RPG club skills come from `--event` for now.
+- The frame-stepped window draws circles and captions in place of the
+  dump's art, and plays no minigame music, voices, or sound effects.
+- The host RNG stands in for BIOS `rand` outside TACO, and one host frame
+  per original frame is Highly likely.
+
+### Practice matches
+
+- `0x80132390` picks a girl to watch the match, and her lines play before
+  and after it. The PC match runs without her.
+- A win nibble above 10 indexes past the 11 copied thresholds; that stack
+  read is not Confirmed.
+
+### Festival games and shooters
+
+- TwinBee skips the title, config, and ranking screens, and trio enemies
+  aim from their spawn point.
+- Goldfish skips the voiced intro and the hidden cheat.
+- Shooting gallery: girl 11 joining the prize pool is Possible, and the
+  mascot flags for prizes 31 and 32 are left off.
+- RPG battles shorten animations and voices to the message timings and
+  leave out pause and its button codes.
+- TACO leaves out the intro, title, attract mode, and OPERATIONS tutorial,
+  and keeps its ranking for one session. Missile targeting `0x801407D4`
+  and boss 2 movement `0x801536BC` are Possible.

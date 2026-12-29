@@ -431,7 +431,8 @@ of these against the local dump. The dump stays unchanged. CPU fall frames use a
 so exact CPU stumble timing is Possible rather than Confirmed.
 Fade-timer frame counts assume one host frame per EXE clock tick,
 which is Highly likely. Aftermath helper duration and the
-CD-ready frame are not Confirmed.
+CD-ready frame are not Confirmed. Remaining minigame gaps are listed in
+[docs/MINIGAMES.md](docs/MINIGAMES.md#gaps).
 
 ## Phase 12 — Saves and name entry
 
@@ -481,6 +482,8 @@ applied yet.
 
 **Goal:** Play Rev 4 from boot to an ending on PC with the original logic.
 
+- [ ] Start every minigame from its original caller and close the gaps in
+  [docs/MINIGAMES.md](docs/MINIGAMES.md#gaps)
 - [ ] Complete a Japanese playthrough from the dump alone
 - [ ] Complete a playthrough with an English dictionary
 - [ ] Confirm missing dictionary units fall back to Japanese
