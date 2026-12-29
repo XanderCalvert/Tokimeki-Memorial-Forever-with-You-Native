@@ -30,6 +30,7 @@ import festival
 import fortune
 import goldfish
 import serifu
+import rpg_battle
 import shooting
 import strings
 import rensyu
@@ -144,16 +145,16 @@ CATALOGUE = (
     },
     {
         "id": "rpg-battle",
-        "overlay": "/CDROM/EXEDIR/RPG_BAT.EXN",
-        "overlay_map": "highly_likely",
-        "text": None,
+        "overlay": rpg_battle.OVERLAY_PATH,
+        "overlay_map": "confirmed",
+        "text": rpg_battle.OVERLAY_PATH,
         "files": (
             "/CDROM/EXEDIR/RPG_BAT.EXN",
             "/CDROM/VAB_SEQ/RPG_BTL.SEQ",
             "/CDROM/BATTLE/VS_ROBO.BIN",
             "/CDROM/BATTLE/VS_UFO.BIN",
         ),
-        "rules": "not_confirmed",
+        "rules": "rpg_battle",
     },
     {
         "id": "taco",
@@ -191,6 +192,11 @@ FESTIVAL_GAMES = {
         shooting.play,
         "shooting gallery fires five shots at the EN_NICHI.EXN prizes; "
         "--partner picks the girl who reacts to the result",
+    ),
+    "rpg-battle": (
+        rpg_battle.play,
+        "RPG battle runs the RPG_BAT.EXN fight; --choice 1 to 7 picks the battle, "
+        "--partner the companion, and --event 0 to 11 a club skill",
     ),
 }
 

@@ -1071,9 +1071,15 @@ def play_festival_window(ctx, game) -> None:
                 (x - size) * scale, (y - size) * scale, (x + size) * scale, (y + size) * scale,
                 fill=colour, outline="",
             )
+        captions = getattr(game, "captions", None)
+        for x, y, text, colour in captions() if captions else ():
+            canvas.create_text(
+                x * scale, y * scale, text=text, fill=colour,
+                font=("TkDefaultFont", 13), width=game.width * scale - 40,
+            )
         status.configure(text=game.status())
         if game.finished:
-            after = "\n".join(line["text"] for line in ctx.lines[shown:])
+            after = "" if captions else "\n".join(line["text"] for line in ctx.lines[shown:])
             canvas.create_text(
                 game.width, game.height, text="Finished\n\n" + after if after else "Finished",
                 fill="white", font=("TkDefaultFont", 14 if after else 20), width=game.width * scale - 40,
@@ -1953,7 +1959,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--event",
         type=int,
-        help="Sports-day second-menu choice after --choice 2",
+        help="Sports-day second-menu choice after --choice 2, fortune companion, or RPG club skill",
     )
     parser.add_argument(
         "--minigame",

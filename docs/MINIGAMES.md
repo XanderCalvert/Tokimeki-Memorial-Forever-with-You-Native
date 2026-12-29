@@ -16,7 +16,7 @@ dictionary, with Japanese fallback.
 | `fortune` | Confirmed `BUNKASAI.EXN` | `BUNKA/URANAI.BIN` | Blood-type compatibility with one girl |
 | `goldfish` | Confirmed `EN_NICHI.EXN` | `EN_GAME/KINGYO.BIN` | Scoop fish until the scoop tears |
 | `shooting` | Confirmed `EN_NICHI.EXN` | `EN_GAME/SHATEKI.BIN`, `SERIFU/DATE_*.BIN` | Five shots at moving prizes |
-| `rpg-battle` | Highly likely `RPG_BAT.EXN` | battle banks | Not Confirmed |
+| `rpg-battle` | Confirmed `RPG_BAT.EXN` | overlay messages, `BATTLE/*.BIN` | Seven battles with commands, partners, and club skills |
 | `taco` | Confirmed `TACO.EXN` | overlay labels, `TACO/*.TMD` | Menu labels only |
 
 `TACO.EXN` holds the ASCII labels GAME START, SCORES, and GAME OVER.
@@ -197,10 +197,50 @@ stands in for BIOS `rand`.
 `--partner` picks the girl. Possible: girl 11 joins the prize pool when
 she is eligible, and the mascot flags for prizes 31 and 32 are left off.
 
+## RPG battle
+
+`runtime/rpg_battle.py`. Confirmed on the local Rev 4 dump: `RPG_BAT.EXN`
+`0x8014E780` reads the battle number from `0x80122BB0`, and `0x8014E8F4`
+writes the result back. `--choice` picks the battle.
+
+| `--choice` | Battle | Caller |
+|---|---|---|
+| 1, 2, 3 | Snake, deer, bear | `SHUGAKU.EXN` `0x8013A5A0` |
+| 4 | Delinquents | `DATE.EXN` `0x8013CA30` |
+| 5 | Delinquents, then the boss | `DATE.EXN` `0x8013C898` |
+| 6 | Robot | `GEKO.EXN` `0x8013B360` |
+| 7 | Alien | `SHUGAKU.EXN` `0x801359A4` |
+
+- `0x80144010` sets player HP to ten times condition. The club skill comes
+  from the last club record with bits 25-26 set; skill 11 needs every club
+  strength at 0. `--event` grants a skill because saves keep no club
+  records. Battle 5 grants skill 11 by default, as `DATE.EXN` does for a
+  player with no club strength.
+- The command menu opens after 120 frames. Attack and defend charge the
+  skill gauge; a skill spends 100. Defending heals 5% after 151 frames.
+- `0x801495DC` rolls attack damage from sports. `0x80148F70` rolls each
+  of the twelve club skills. Skills 1, 2, 5, and 6 hit all three
+  delinquents.
+- `0x80144C84` picks delinquent actions from weighted tables. `0x801447E0`
+  scales boss and alien damage by guts. The boss opens the menu during an
+  attack so the player can defend.
+- `0x80147930` decides whether the partner acts. `--partner` picks the
+  companion; animal battles take 13 or nobody, and the alien battle takes 2.
+- Animal battles end with a scripted rescue. The alien battle is won by
+  holding out until the partner's charge reaches 10801.
+- `DATE.EXN` `0x8013CBF4` adds 2 to the partner's `0x1BE` for a win, plus
+  3 to every eligible girl after the boss, or 5 stress for a loss.
+  `SHUGAKU.EXN` `0x80135DB8` rewards the alien battle with `0x1BE` +1 and
+  `0x1C2` +2 for a win, or `0x1C2` +1 for a loss.
+
+Messages are joined from overlay fragments. A translated fragment can
+place the player name, partner name, or number with `{p}`, `{G}`, and
+`{n}`. Possible: animation and voice lengths are shortened to the message
+timings, and pause and its button codes are left out.
+
 ## Gaps
 
-Every catalogue entry other than sports day, folk dance, TwinBee, fortune, goldfish, shooting, and the five
-club practice matches still needs a dump-backed start and finish. A practice-match
+TACO still needs a dump-backed start and finish. A practice-match
 win nibble above 10 indexes past the 11 copied thresholds; that stack
 read is not Confirmed. The hub does not yet start the match from the
 third-Sunday date gate. Club records are not yet kept in a save.

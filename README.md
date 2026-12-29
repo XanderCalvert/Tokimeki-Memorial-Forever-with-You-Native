@@ -41,7 +41,8 @@ dump GEKO conversation tables for that first encounter. `--minigame`
 lists dump minigames and can open the sports-day menu and TACO overlay
 labels. `--minigame twinbee` plays the TwinBee time attack from `TT.EXN`, and
 `--minigame fortune` reads compatibility with a girl. `--minigame goldfish`
-plays goldfish scooping and `--minigame shooting` the shooting gallery. `--minigame practice-match`
+plays goldfish scooping and `--minigame shooting` the shooting gallery. `--minigame rpg-battle`
+fights an `RPG_BAT.EXN` battle. `--minigame practice-match`
 runs the five club matches from `RENSYU.EXN`.
 `--minigame sports-day --choice 0` runs the spoon-relay loop,
 `--choice 1` runs the scavenger intro, borrow walk, return stretch, results, and aftermath, `--choice 2 --event 0`

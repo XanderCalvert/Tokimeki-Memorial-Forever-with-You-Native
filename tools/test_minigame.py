@@ -23,6 +23,7 @@ import goldfish
 import host
 import minigame
 import rensyu
+import rpg_battle
 import serifu
 import session
 import shooting
@@ -712,6 +713,39 @@ class Rev4MinigameTests(unittest.TestCase):
             self.assertTrue(played["finished"])
             self.assertEqual(played["lines"][0]["group"], 4)
             self.assertIn(played["lines"][-1]["group"], (6, 8, 9))
+
+    @unittest.skipUnless(REV4_CUE.exists(), "local Rev 4 dump is not present")
+    def test_rpg_battles_start_and_finish(self) -> None:
+        records = [{"strength": 0, "mastered": False} for _ in range(12)]
+        self.assertEqual(rpg_battle.club_skill(records), 255)
+        records[11]["mastered"] = True
+        self.assertEqual(rpg_battle.club_skill(records), 11)
+        records[3]["strength"] = 10
+        self.assertEqual(rpg_battle.club_skill(records), 255)
+        strong = [300, 100, 100, 100, 300, 100, 100, 150, 0]
+        with disc.DiscImage.open(REV4_CUE) as image:
+            ctx = self.festival_context(image, choice=4)
+            game = rpg_battle.Battle(ctx)
+            self.assertEqual(game.player.hp, 1000)
+            self.assertEqual(game.gang, [9999] * 3)
+            while not game.player.flag & rpg_battle.MENU:
+                game.tick(0)
+            game.tick(festival.PAD_CIRCLE)
+            self.assertEqual(game.player.flag, 1)
+            lost = rpg_battle.play(self.festival_context(image, choice=4))
+            self.assertEqual(lost["summary"]["outcome"], "lost")
+            self.assertEqual(lost["stat_deltas"], {"stress": 5})
+            for battle in range(1, 8):
+                ctx = self.festival_context(image, choice=battle, stats=strong)
+                before = ctx.girls[0]["field_1be"]
+                played = rpg_battle.play(ctx)
+                self.assertTrue(played["finished"])
+                self.assertEqual(played["summary"]["outcome"], "won")
+                gain = {4: 2, 5: 5, 7: 1}.get(battle, 0)
+                self.assertEqual(played["girls"][0]["field_1be"], before + gain)
+            ctx = self.festival_context(image, choice=6, stats=strong)
+            ctx.event = 1
+            self.assertEqual(rpg_battle.play(ctx)["summary"]["skill"], 1)
 
 
 if __name__ == "__main__":
